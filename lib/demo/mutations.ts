@@ -15,6 +15,7 @@ import type {
   BackendConsentPreferencesUpdate,
   BackendFinancialSignalCreate,
   BackendFinancialSignalResponse,
+  BackendModelVersionResponse,
   BackendOperationalAlertResponse,
   BackendReviewOutcomeCreate,
   BackendReviewOutcomeResponse,
@@ -342,6 +343,12 @@ export function updateApplicationStatusRecord(
 
     const nowIso = new Date().toISOString();
     const prevStatus = state.applications[idx].status;
+    if (
+      prevStatus === 'COMPLETED' &&
+      (status === 'DRAFT' || status === 'SUBMITTED')
+    ) {
+      throw new Error(`Invalid status transition from ${prevStatus} to ${status}.`);
+    }
     const nextApp: BackendApplicationResponse = {
       ...state.applications[idx],
       status,
@@ -814,6 +821,56 @@ export function recordBlockedAssessmentAudit(
       metadata: { reason },
     })
   );
+}
+
+export function activateModelVersionRecord(
+  modelVersionId: string,
+  actorId?: string | null
+): BackendModelVersionResponse {
+  let activated: BackendModelVersionResponse | null = null;
+
+  updateDemoState((state) => {
+    const exists = state.modelVersions.some((m) => m.id === modelVersionId);
+    if (!exists) {
+      throw new Error(`Model version not found: ${modelVersionId}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextVersions = state.modelVersions.map((m) => {
+      const isTarget = m.id === modelVersionId;
+      const updated = {
+        ...m,
+        is_active: isTarget,
+        updated_at: isTarget ? nowIso : m.updated_at,
+      };
+      if (isTarget) activated = updated;
+      return updated;
+    });
+
+    const next: CredoraDemoState = {
+      ...state,
+      modelVersions: nextVersions,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'MODEL_VERSION_ACTIVATED',
+        entityType: 'MODEL_VERSION',
+        entityId: modelVersionId,
+        userId: actorId ?? null,
+        actorRole: 'ADMIN',
+        outcome: 'SUCCESS',
+        metadata: { is_demo: true, note: 'Demo rubric selection updated' },
+      },
+      nowIso
+    );
+  });
+
+  if (!activated) {
+    throw new Error(`Failed to activate model version: ${modelVersionId}`);
+  }
+  return activated;
 }
 
 export function resetDemoInfrastructure(actorId?: string | null): CredoraDemoState {

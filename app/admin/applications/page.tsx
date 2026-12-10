@@ -20,7 +20,7 @@ import { Input } from '@/components/ui/input';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { RiskBadge } from '@/components/shared/RiskBadge';
-import { api, adaptApplication } from '@/lib/api';
+import { api, adaptApplication, adaptAssessment } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 
 export default function AdminApplicationsPage() {
@@ -39,21 +39,36 @@ export default function AdminApplicationsPage() {
       setError(null);
       const rawApps = await api.getApplications();
       if (rawApps && rawApps.length > 0) {
-        const mapped = rawApps.map((app) => {
-          const adapted = adaptApplication(app);
-          return {
-            ...adapted,
-            applicantName: `Applicant ${app.applicant_profile_id ? app.applicant_profile_id.slice(0, 8) : app.id.slice(0, 8)}`,
-            sectorTag: adapted.purpose?.toLowerCase().includes('equipment') ? 'Micro-enterprise' : 'Urban Gig Delivery',
-            triggerReason:
-              app.status === 'MANUAL_REVIEW'
-                ? 'Alternative cashflow volatility requires reviewer sign-off'
-                : app.status === 'UNDER_REVIEW'
-                ? 'Inflow signals currently under aggregation'
-                : 'Standard credit risk evaluation',
-            submissionDate: app.created_at,
-          };
-        });
+        const mapped = await Promise.all(
+          rawApps.map(async (app) => {
+            const profile = app.applicant_profile_id
+              ? await api.getApplicantProfile(app.applicant_profile_id).catch(() => null)
+              : null;
+            const rawAssessment = await api
+              .getLatestAssessmentByApplication(app.id)
+              .catch(() => null);
+            const adapted = adaptApplication(
+              app,
+              profile,
+              rawAssessment ? adaptAssessment(rawAssessment, profile?.full_name || undefined) : null
+            );
+            return {
+              ...adapted,
+              sectorTag:
+                profile?.gig_work_type ||
+                (adapted.purpose?.toLowerCase().includes('equipment')
+                  ? 'Micro-enterprise'
+                  : 'Urban Gig Delivery'),
+              triggerReason:
+                app.status === 'MANUAL_REVIEW'
+                  ? 'Alternative cashflow volatility requires reviewer sign-off'
+                  : app.status === 'UNDER_REVIEW'
+                  ? 'Inflow signals currently under aggregation'
+                  : 'Standard credit risk evaluation',
+              submissionDate: app.created_at,
+            };
+          })
+        );
         setAllApps(mapped);
       } else {
         setAllApps([]);

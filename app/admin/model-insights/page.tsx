@@ -123,7 +123,7 @@ export default function AdminModelInsightsPage() {
     setActionMessage(null);
     try {
       await api.activateModelVersion(id);
-      setActionMessage('Model version activated successfully in PostgreSQL registry.');
+      setActionMessage('Demo rubric version activated in local CREDORA demo registry.');
       await fetchModelData();
     } catch (err: any) {
       console.error('Failed to activate model version:', err);

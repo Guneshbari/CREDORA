@@ -44,6 +44,7 @@ import {
   api,
   reverseAdaptReviewAction,
   adaptApplication,
+  adaptAssessment,
   type AdaptedPortfolioAnalytics,
 } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
@@ -128,20 +129,35 @@ export default function AdminDashboardPage() {
     try {
       const rawApps = await api.getApplications();
       if (rawApps && rawApps.length > 0) {
-        const mappedQueue = rawApps.map((app) => {
-          const adapted = adaptApplication(app);
-          return {
-            ...adapted,
-            applicantName: `Applicant ${app.applicant_profile_id ? app.applicant_profile_id.slice(0, 8) : app.id.slice(0, 8)}`,
-            sectorTag: adapted.purpose?.toLowerCase().includes('equipment') ? 'Micro-enterprise' : 'Urban Gig Delivery',
-            triggerReason:
-              app.status === 'MANUAL_REVIEW'
-                ? 'Alternative cashflow volatility requires reviewer sign-off'
-                : app.status === 'UNDER_REVIEW'
-                ? 'Inflow signals currently under aggregation'
-                : 'Standard credit risk evaluation',
-          };
-        });
+        const mappedQueue = await Promise.all(
+          rawApps.map(async (app) => {
+            const profile = app.applicant_profile_id
+              ? await api.getApplicantProfile(app.applicant_profile_id).catch(() => null)
+              : null;
+            const rawAssessment = await api
+              .getLatestAssessmentByApplication(app.id)
+              .catch(() => null);
+            const adapted = adaptApplication(
+              app,
+              profile,
+              rawAssessment ? adaptAssessment(rawAssessment, profile?.full_name || undefined) : null
+            );
+            return {
+              ...adapted,
+              sectorTag:
+                profile?.gig_work_type ||
+                (adapted.purpose?.toLowerCase().includes('equipment')
+                  ? 'Micro-enterprise'
+                  : 'Urban Gig Delivery'),
+              triggerReason:
+                app.status === 'MANUAL_REVIEW'
+                  ? 'Alternative cashflow volatility requires reviewer sign-off'
+                  : app.status === 'UNDER_REVIEW'
+                  ? 'Inflow signals currently under aggregation'
+                  : 'Standard credit risk evaluation',
+            };
+          })
+        );
         setActiveQueue(mappedQueue);
       } else {
         setActiveQueue([]);
@@ -179,24 +195,33 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!selectedCase) return;
 
+    if (!reviewNotes || reviewNotes.trim().length < 10) {
+      setReviewError('Please enter review rationale notes (at least 10 characters).');
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setReviewError(null);
       const outcome = reverseAdaptReviewAction(reviewAction);
-      const reviewerId = user?.id || '00000000-0000-0000-0000-000000000000';
+      const reviewerId = user?.id || 'UW-402';
 
       await api.createReview(selectedCase.id, {
         reviewer_id: reviewerId,
         outcome: outcome,
-        notes: reviewNotes || 'Credit reviewer notes recorded.',
+        notes: reviewNotes.trim(),
       });
 
-      if (reviewAction === 'RECORD_OUTCOME') {
-        try {
-          await api.updateApplicationStatus(selectedCase.id, 'COMPLETED');
-        } catch {
-          // ignore transition error if already completed
-        }
+      const targetStatus =
+        reviewAction === 'RECORD_OUTCOME'
+          ? 'COMPLETED'
+          : reviewAction === 'REQUEST_VERIFICATION'
+          ? 'UNDER_REVIEW'
+          : 'MANUAL_REVIEW';
+      try {
+        await api.updateApplicationStatus(selectedCase.id, targetStatus, reviewNotes.trim());
+      } catch {
+        // ignore transition error if already in terminal state
       }
 
       await loadDashboardData();

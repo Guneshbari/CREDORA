@@ -61,6 +61,7 @@ import {
 } from './auth';
 import {
   acknowledgeOperationalAlertRecord,
+  activateModelVersionRecord,
   createApplicantProfileRecord,
   createApplicationRecord,
   grantConsentRecord,
@@ -91,6 +92,8 @@ import {
   getReviewsByApplication,
   getReviewsByReviewer,
 } from './selectors';
+import { computePortfolioAnalytics } from './analyticsService';
+import { canonicalDemoData } from './canonicalDemoData';
 import { ensureSimulatedTelemetryForApplication } from './telemetrySimulator';
 
 export class CredoraDemoClient {
@@ -265,12 +268,17 @@ export class CredoraDemoClient {
     status: string,
     note?: string
   ): Promise<BackendApplication> {
-    return updateApplicationStatusRecord(
-      applicationId,
-      status as BackendApplicationStatus,
-      this.getCurrentActorId(),
-      note
-    );
+    try {
+      return updateApplicationStatusRecord(
+        applicationId,
+        status as BackendApplicationStatus,
+        this.getCurrentActorId(),
+        note
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Invalid status transition';
+      throw new ApiError(msg, 400, { detail: msg }, 'VALIDATION_ERROR', msg);
+    }
   }
 
   async updateApplication(
@@ -461,8 +469,12 @@ export class CredoraDemoClient {
   }
 
   async activateModelVersion(id: string): Promise<BackendModelVersion> {
-    const found = getModelVersions().find((m) => m.id === id) ?? getModelVersions()[0];
-    return found;
+    try {
+      return activateModelVersionRecord(id, this.getCurrentActorId());
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Model version not found';
+      throw new ApiError(msg, 404, { detail: msg }, 'NOT_FOUND', msg);
+    }
   }
 
   async runFairnessAudit(
@@ -470,20 +482,43 @@ export class CredoraDemoClient {
     data?: BackendFairnessAuditRequest
   ): Promise<BackendFairnessAuditResponse> {
     const model = getModelVersions().find((m) => m.id === id) ?? getModelVersions()[0];
+    const subgroupField = data?.subgroup_field || 'gig_sectors';
+    const category =
+      canonicalDemoData.mlInsights.fairness.categories.find((c) => c.id === subgroupField) ??
+      canonicalDemoData.mlInsights.fairness.categories[0];
+
+    const subgroups: BackendFairnessAuditResponse['subgroups'] = {};
+    for (const sg of category.subgroups) {
+      subgroups[sg.name] = {
+        subgroup_name: sg.name,
+        sample_count: sg.sampleCount,
+        positive_actual_count: Math.round(sg.sampleCount * (sg.favorableRate / 100)),
+        negative_actual_count: Math.round(sg.sampleCount * (sg.selectionRate / 100)),
+        empirical_default_rate: Number((sg.selectionRate / 100).toFixed(3)),
+        favorable_prediction_rate: Number((sg.favorableRate / 100).toFixed(3)),
+        true_positive_rate: Number((sg.truePositiveRate / 100).toFixed(3)),
+        false_positive_rate: Number((sg.falsePositiveRate / 100).toFixed(3)),
+        precision: 0.91,
+      };
+    }
+
     return {
       model_version_id: model.id,
       model_name: model.model_name,
       version: model.version,
       evaluation_timestamp: new Date().toISOString(),
-      subgroup_field: data?.subgroup_field || 'gig_sectors',
+      subgroup_field: subgroupField,
       threshold: data?.threshold ?? 0.5,
-      sample_count: 1673,
-      subgroups: {},
-      demographic_parity_ratio: 0.93,
-      equal_opportunity_difference: 0.024,
+      sample_count: category.subgroups.reduce((acc, s) => acc + s.sampleCount, 0),
+      subgroups,
+      demographic_parity_ratio: category.dpr,
+      equal_opportunity_difference: category.eod,
       limitations_disclaimer:
-        'Illustrative demonstration metrics only. Not a live ML fairness audit.',
-      audit_notes: ['Demo fairness summary'],
+        'DEMONSTRATION ONLY: Illustrative synthetic subgroup metrics for CREDORA prototype review. Not a live ML fairness audit.',
+      audit_notes: [
+        'Computed over synthetic Indian gig-worker demonstration cohort.',
+        'Rule-based scoring rubrics are not production lending models.',
+      ],
     };
   }
 
@@ -539,29 +574,13 @@ export class CredoraDemoClient {
   }
 
   async getPortfolioAnalytics(
-    _params?: PortfolioAnalyticsQueryParams
+    params?: PortfolioAnalyticsQueryParams
   ): Promise<BackendPortfolioAnalytics> {
-    const apps = getApplications();
-    return {
-      total_applications: apps.length,
-      total_applicants: new Set(apps.map((a) => a.applicant_profile_id)).size,
-      status_distribution: {},
-      risk_distribution: {},
-      average_credit_score: 722,
-      average_risk_probability: 0.27,
-      assessment_completion_rate: 75,
-      total_assessments: apps.length,
-      assessed_applications: apps.filter((a) => a.status === 'ASSESSED').length,
-      manual_review_applications: apps.filter((a) => a.status === 'MANUAL_REVIEW').length,
-      completed_applications: apps.filter((a) => a.status === 'COMPLETED').length,
-      score_distribution: [],
-      monthly_volume: [],
-      sector_risk: [],
-    };
+    return computePortfolioAnalytics(params);
   }
 
   async getSectorRisk(): Promise<BackendSectorRiskItem[]> {
-    return [];
+    return computePortfolioAnalytics().sector_risk;
   }
 
   async getPortfolioAnalyticsAdapted(

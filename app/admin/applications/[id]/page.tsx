@@ -43,6 +43,8 @@ import {
   ApiError,
   type BackendApplication,
   type BackendAssessment,
+  type BackendConsent,
+  type BackendFinancialSignal,
 } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
 import type {
@@ -77,6 +79,8 @@ export default function AdminApplicationDetailPage({
   const [recordSuccess, setRecordSuccess] = useState(false);
   // P2-11: Historical assessment state
   const [assessmentHistory, setAssessmentHistory] = useState<BackendAssessment[]>([]);
+  const [consents, setConsents] = useState<BackendConsent[]>([]);
+  const [financialSignals, setFinancialSignals] = useState<BackendFinancialSignal[]>([]);
   // P3-06: Application term editing state
   const [rawAppRecord, setRawAppRecord] = useState<BackendApplication | null>(null);
   const [isEditingTerms, setIsEditingTerms] = useState<boolean>(false);
@@ -102,16 +106,23 @@ export default function AdminApplicationDetailPage({
 
       let assessment = null;
       try {
-        // Authoritative: fetch persisted assessment from backend API first
         assessment = await api.getLatestAssessmentByApplication(id);
       } catch (err) {
-        console.warn('Failed to fetch assessment from API, trying fallback:', err);
+        console.warn('Failed to fetch assessment:', err);
       }
-      if (!assessment && typeof window !== 'undefined' && window.sessionStorage) {
-        try {
-          const cached = window.sessionStorage.getItem(`credora_assessment_${id}`);
-          if (cached) assessment = JSON.parse(cached);
-        } catch {}
+
+      try {
+        const activeConsents = await api.getActiveConsentsByApplication(id);
+        setConsents(activeConsents || []);
+      } catch {
+        setConsents([]);
+      }
+
+      try {
+        const signals = await api.getFinancialSignals(id);
+        setFinancialSignals(signals || []);
+      } catch {
+        setFinancialSignals([]);
       }
 
       let reviews: any[] = [];
@@ -271,29 +282,32 @@ export default function AdminApplicationDetailPage({
   const handleSaveReview = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!decisionNotes || decisionNotes.trim().length < 10) {
+      setReviewError('Please enter review rationale notes (at least 10 characters).');
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setReviewError(null);
       const outcome = reverseAdaptReviewAction(reviewAction);
-      const reviewerId = user?.id || '00000000-0000-0000-0000-000000000000';
+      const reviewerId = user?.id || 'UW-402';
 
       await api.createReview(id, {
         reviewer_id: reviewerId,
         outcome: outcome,
-        notes:
-          decisionNotes ||
-          'Credit review performed in accordance with CREDORA explainability policy.',
+        notes: decisionNotes.trim(),
       });
 
-      if (reviewAction === 'RECORD_OUTCOME') {
-        try {
-          await api.updateApplicationStatus(id, 'COMPLETED');
-        } catch {}
-      } else if (reviewAction === 'REQUEST_VERIFICATION') {
-        try {
-          await api.updateApplicationStatus(id, 'UNDER_REVIEW');
-        } catch {}
-      }
+      const targetStatus =
+        reviewAction === 'RECORD_OUTCOME'
+          ? 'COMPLETED'
+          : reviewAction === 'REQUEST_VERIFICATION'
+          ? 'UNDER_REVIEW'
+          : 'MANUAL_REVIEW';
+      try {
+        await api.updateApplicationStatus(id, targetStatus, decisionNotes.trim());
+      } catch {}
 
       await loadApplicationData();
 
@@ -502,6 +516,87 @@ export default function AdminApplicationDetailPage({
           </div>
         )}
       </div>
+
+      {/* CONSENT & TELEMETRY EVIDENCE SUMMARY */}
+      <Card className="p-5 bg-surface border border-border space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+          <h3 className="text-sm font-bold text-foreground">
+            Consent &amp; Financial Telemetry Evidence (Synthetic Demo)
+          </h3>
+          <Badge variant="outline" className="text-[11px] font-mono">
+            {consents.length > 0 ? `${consents.length} Active Consent(s)` : 'No Active Consent'}
+          </Badge>
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+          <div className="space-y-1.5">
+            <div className="font-semibold text-foreground-secondary uppercase tracking-wider text-[11px]">
+              DPDP Consent Records
+            </div>
+            {consents.length === 0 ? (
+              <p className="text-foreground-muted">
+                Unavailable — no active consent record found for this application.
+              </p>
+            ) : (
+              consents.map((c) => (
+                <div key={c.id} className="p-2.5 rounded-lg bg-surface-elevated border border-border">
+                  <div className="font-semibold text-foreground">{c.data_source} — Granted</div>
+                  <div className="text-foreground-secondary">{c.purpose}</div>
+                  <div className="text-[11px] text-foreground-muted font-mono mt-0.5">
+                    Granted: {new Date(c.granted_at).toLocaleString()}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+
+          <div className="space-y-1.5">
+            <div className="font-semibold text-foreground-secondary uppercase tracking-wider text-[11px]">
+              Observed Signals &amp; 90-Day Telemetry
+            </div>
+            {financialSignals.length === 0 ? (
+              <p className="text-foreground-muted">
+                Unavailable — no synthetic financial signals or 90-day telemetry recorded yet.
+              </p>
+            ) : (
+              (() => {
+                const sig = financialSignals[financialSignals.length - 1];
+                const obsDays = sig.telemetry_series?.observed_days ?? null;
+                const payoutsCount = Array.isArray(sig.telemetry_series?.weekly_payouts)
+                  ? sig.telemetry_series.weekly_payouts.length
+                  : 0;
+                return (
+                  <div className="p-2.5 rounded-lg bg-surface-elevated border border-border space-y-1">
+                    <div className="flex justify-between">
+                      <span className="text-foreground-secondary">Avg Monthly Inflow:</span>
+                      <span className="font-mono font-semibold text-foreground">
+                        {sig.average_income !== null && sig.average_income !== undefined
+                          ? formatCurrency(Number(sig.average_income))
+                          : 'Unavailable'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-foreground-secondary">Active Days / Window:</span>
+                      <span className="font-mono font-semibold text-foreground">
+                        {sig.active_days !== null && sig.active_days !== undefined
+                          ? `${sig.active_days} days`
+                          : 'Unavailable'}{' '}
+                        {obsDays !== null ? `/ ${obsDays}d` : ''}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span className="text-foreground-secondary">Weekly Payout Cycles:</span>
+                      <span className="font-mono font-semibold text-foreground">
+                        {payoutsCount > 0 ? `${payoutsCount} cycles` : 'Unavailable'}
+                      </span>
+                    </div>
+                  </div>
+                );
+              })()
+            )}
+          </div>
+        </div>
+      </Card>
 
       {/* INLINE APPLICATION TERM EDITING FORM */}
       {isEditingTerms && (
