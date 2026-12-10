@@ -29,6 +29,7 @@ import { Card } from '@/components/ui/card';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
+import type { StudentProfileDetails } from '@/types';
 import {
   api,
   ApiError,
@@ -45,6 +46,7 @@ export default function UserProfilePage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [profile, setProfile] = useState<BackendApplicantProfile | null>(null);
+  const [studentProfile, setStudentProfile] = useState<StudentProfileDetails | null>(null);
   const [applications, setApplications] = useState<BackendApplication[]>([]);
   const [consents, setConsents] = useState<BackendConsent[]>([]);
   const [financialSignals, setFinancialSignals] = useState<BackendFinancialSignal[]>([]);
@@ -91,6 +93,12 @@ export default function UserProfilePage() {
         }
       }
       setProfile(rawProfile);
+      if (rawProfile && (rawProfile.applicant_segment === 'STUDENT' || rawProfile.work_type === 'STUDENT')) {
+        const stu = await api.getStudentProfile(rawProfile.id).catch(() => null);
+        setStudentProfile(stu);
+      } else {
+        setStudentProfile(null);
+      }
 
       // 2. Fetch DPDP Consent Preferences
       try {
@@ -455,7 +463,9 @@ export default function UserProfilePage() {
               </h2>
               <Badge variant="secondary" className="gap-1 text-xs py-0.5 px-2">
                 <ShieldCheck className="size-3.5 text-emerald-500" />
-                Verified Identity
+                {profile?.applicant_segment === 'STUDENT' || profile?.work_type === 'STUDENT'
+                  ? 'Student Thin-File Profile'
+                  : 'Gig-Worker Profile'}
               </Badge>
             </div>
 
@@ -497,7 +507,54 @@ export default function UserProfilePage() {
         </div>
       </div>
 
-      {/* 2.5. GIG WORKER PROFILE & ASSESSMENT ATTRIBUTES */}
+      {/* 2.5. SEGMENT-SPECIFIC PROFILE & ASSESSMENT ATTRIBUTES */}
+      {profile?.applicant_segment === 'STUDENT' || profile?.work_type === 'STUDENT' ? (
+        <section className="space-y-4">
+          <div>
+            <h2 className="text-base sm:text-lg font-bold text-foreground">
+              Student Academic &amp; Support Profile
+            </h2>
+            <p className="text-xs text-foreground-muted">
+              Declared educational continuity and support categories used for student thin-file evaluation (demo).
+            </p>
+          </div>
+          {studentProfile ? (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="p-4 space-y-1.5 bg-surface border-border">
+                <span className="text-xs font-medium text-foreground-secondary block">Institution</span>
+                <div className="text-sm font-bold text-foreground">{studentProfile.institutionName}</div>
+                <span className="text-xs text-foreground-muted">{studentProfile.institutionType}</span>
+              </Card>
+              <Card className="p-4 space-y-1.5 bg-surface border-border">
+                <span className="text-xs font-medium text-foreground-secondary block">Programme &amp; Year</span>
+                <div className="text-sm font-bold text-foreground">{studentProfile.courseOrProgramme}</div>
+                <span className="text-xs text-foreground-muted">
+                  {studentProfile.academicYearOrSemester} • Grad {studentProfile.expectedGraduationMonthYear}
+                </span>
+              </Card>
+              <Card className="p-4 space-y-1.5 bg-surface border-border">
+                <span className="text-xs font-medium text-foreground-secondary block">Enrolment Status</span>
+                <div className="text-sm font-bold text-foreground">
+                  {studentProfile.enrolmentStatus.replace(/_/g, ' ')}
+                </div>
+                <span className="text-xs text-foreground-muted">{studentProfile.fieldOfStudy}</span>
+              </Card>
+              <Card className="p-4 space-y-1.5 bg-surface border-border">
+                <span className="text-xs font-medium text-foreground-secondary block">Support &amp; Activity</span>
+                <div className="text-xs font-mono text-foreground space-y-0.5">
+                  <div>Scholarship: {studentProfile.scholarshipStatus}</div>
+                  <div>Internship: {studentProfile.internshipStatus}</div>
+                  <div>Part-Time: {studentProfile.partTimeStatus}</div>
+                </div>
+              </Card>
+            </div>
+          ) : (
+            <Card className="p-6 bg-surface border-border text-xs text-foreground-secondary">
+              No student academic profile recorded yet. Submit a Student Thin-File application to populate this section.
+            </Card>
+          )}
+        </section>
+      ) : (
       <section className="space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div>
@@ -739,6 +796,7 @@ export default function UserProfilePage() {
           </Card>
         )}
       </section>
+      )}
 
       {/* 3. CONNECTED TELEMETRY & CONSENT FEEDS */}
       <section className="space-y-4">

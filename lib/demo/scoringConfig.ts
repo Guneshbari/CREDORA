@@ -38,3 +38,40 @@ export const SCORING_CONFIG = {
     obligationToIncome: { min: -60, max: 55 },
   },
 } as const;
+
+/**
+ * Separate illustrative demonstration configuration for Indian Student thin-file pathways.
+ * Does NOT require 30-day gig-worker payout telemetry.
+ * All thresholds are uncalibrated demonstration rules—NOT ML weights or bureau rules.
+ */
+export const STUDENT_SCORING_CONFIG = {
+  modelId: 'MV-240',
+  modelName: 'CREDORA Student Thin-File Rule Rubric',
+  modelVersion: 'demo-student-v1.0',
+
+  scoreRange: {
+    minimum: 300,
+    maximum: 850,
+    baseline: 580,
+  },
+
+  evidenceMinimums: {
+    // Student requires enrolment details plus at least 1 financial resource/support or expense category
+    minAvailableEvidenceCategories: 2,
+  },
+
+  riskCategoryThresholds: {
+    lowerRiskMinScore: 720,
+    moderateRiskMinScore: 640,
+  },
+
+  factorBounds: {
+    educationContinuity: { min: -15, max: 40 },
+    supportRegularity: { min: -10, max: 55 },
+    studentEarningsContinuity: { min: 0, max: 40 },
+    expenseObligationCoverage: { min: -55, max: 65 },
+    evidenceCompleteness: { min: -10, max: 35 },
+    declaredRepaymentExperience: { min: -20, max: 30 },
+    financialBuffer: { min: 0, max: 30 },
+  },
+} as const;

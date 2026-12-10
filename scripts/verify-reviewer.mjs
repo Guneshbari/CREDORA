@@ -11,6 +11,7 @@ fs.rmSync(outDir, { recursive: true, force: true });
 
 const files = [
   'types/index.ts',
+  'lib/validation/index.ts',
   'lib/api/errors.ts',
   'lib/api/types.ts',
   'lib/api/adapters.ts',
@@ -18,6 +19,7 @@ const files = [
   'lib/demo/types.ts',
   'lib/demo/audit.ts',
   'lib/demo/auth.ts',
+  'lib/demo/multiSegmentSeed.ts',
   'lib/demo/seedData.ts',
   'lib/demo/storage.ts',
   'lib/demo/selectors.ts',
@@ -54,6 +56,11 @@ const origResolve = Module._resolveFilename;
 Module._resolveFilename = function (request, parent, ...rest) {
   if (request.startsWith('@/')) {
     request = path.join(outDir, request.slice(2));
+  } else if (!request.startsWith('.') && !request.startsWith('/') && !request.startsWith('node:')) {
+    const localPkg = path.join(repoRoot, 'node_modules', request);
+    if (fs.existsSync(localPkg)) {
+      request = localPkg;
+    }
   }
   return origResolve.call(this, request, parent, ...rest);
 };
@@ -136,7 +143,7 @@ assert.ok(auditLogs.some((l) => l.action === 'REVIEW_DECISION_RECORDED'));
 assert.ok(auditLogs.some((l) => l.action === 'APPLICATION_STATUS_CHANGED'));
 
 const analytics = await api.getPortfolioAnalyticsAdapted();
-assert.equal(analytics.totalEvaluated, 9);
+assert.equal(analytics.totalEvaluated, 15);
 assert.ok(analytics.scoreDistribution.length === 5);
 assert.ok(analytics.sectorRisk.length > 0);
 console.log('PASS 4: Audit logs & dynamic portfolio analytics derived from store');

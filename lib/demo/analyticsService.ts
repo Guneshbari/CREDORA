@@ -10,8 +10,12 @@ import type {
 } from '@/lib/api/types';
 import {
   getApplicantProfiles,
+  getApplicantSegmentByProfileId,
   getApplications,
+  getConsentsByApplication,
   getLatestAssessmentByApplication,
+  getStudentEvidenceByApplication,
+  getThinFileDeclaration,
 } from './selectors';
 
 const SCORE_BUCKETS_TEMPLATE: Array<{
@@ -30,6 +34,7 @@ const SCORE_BUCKETS_TEMPLATE: Array<{
 
 function toSectorKey(workType?: string | null, gigType?: string | null): string {
   const combined = `${workType || ''} ${gigType || ''}`.toUpperCase();
+  if (combined.includes('STUDENT')) return 'STUDENT';
   if (combined.includes('DELIVERY') || combined.includes('COMMERCE')) return 'DELIVERY';
   if (combined.includes('RIDE') || combined.includes('LOGISTICS') || combined.includes('AUTO')) return 'MOBILITY';
   if (combined.includes('SALON') || combined.includes('HOME')) return 'HOME_SERVICES';
@@ -93,12 +98,65 @@ export function computePortfolioAnalytics(
   const monthlyMap = new Map<string, { label: string; count: number; scoreSum: number; scoreCount: number }>();
   const sectorMap = new Map<string, BackendSectorRiskItem>();
 
+  const studentProfileIds = new Set<string>();
+  const gigProfileIds = new Set<string>();
+  let studentApps = 0;
+  let gigApps = 0;
+  let studentAssessed = 0;
+  let gigAssessed = 0;
+  let studentInsufficient = 0;
+  let gigInsufficient = 0;
+  const thinFileDist: Record<string, number> = {
+    NO_TRADITIONAL_CREDIT_HISTORY: 0,
+    LIMITED_CREDIT_HISTORY: 0,
+    HAS_CREDIT_HISTORY: 0,
+    UNKNOWN: 0,
+  };
+  const evidenceSourceDist: Record<string, number> = {};
+
   for (const app of apps) {
     statusDist[app.status] = (statusDist[app.status] || 0) + 1;
 
     const latestAssessment = getLatestAssessmentByApplication(app.id);
     const profile = profileMap.get(app.applicant_profile_id);
+    const segment = getApplicantSegmentByProfileId(app.applicant_profile_id);
     const sectorKey = toSectorKey(profile?.work_type, profile?.gig_work_type);
+
+    if (segment === 'STUDENT') {
+      studentProfileIds.add(app.applicant_profile_id);
+      studentApps += 1;
+      const evd = getStudentEvidenceByApplication(app.id);
+      if (evd) {
+        if (evd.scholarshipAvailability === 'AVAILABLE') {
+          evidenceSourceDist[evd.scholarshipProvenance] =
+            (evidenceSourceDist[evd.scholarshipProvenance] || 0) + 1;
+        }
+        if (evd.stipendAvailability === 'AVAILABLE') {
+          evidenceSourceDist[evd.stipendProvenance] =
+            (evidenceSourceDist[evd.stipendProvenance] || 0) + 1;
+        }
+        if (evd.familySupportAvailability === 'AVAILABLE') {
+          evidenceSourceDist[evd.familySupportProvenance] =
+            (evidenceSourceDist[evd.familySupportProvenance] || 0) + 1;
+        }
+      }
+    } else {
+      gigProfileIds.add(app.applicant_profile_id);
+      gigApps += 1;
+      const appConsents = getConsentsByApplication(app.id);
+      if (appConsents.length > 0) {
+        evidenceSourceDist['SIMULATED_OBSERVATION'] =
+          (evidenceSourceDist['SIMULATED_OBSERVATION'] || 0) + 1;
+      }
+    }
+
+    const thinDecl =
+      getThinFileDeclaration(app.id) || getThinFileDeclaration(app.applicant_profile_id);
+    const thinKey =
+      thinDecl?.thinFileStatus ||
+      latestAssessment?.thinFileStatus ||
+      (segment === 'STUDENT' ? 'NO_TRADITIONAL_CREDIT_HISTORY' : 'UNKNOWN');
+    thinFileDist[thinKey] = (thinFileDist[thinKey] || 0) + 1;
 
     if (!sectorMap.has(sectorKey)) {
       sectorMap.set(sectorKey, {
@@ -129,6 +187,14 @@ export function computePortfolioAnalytics(
       totalAssessments += 1;
       const tier = (latestAssessment.risk_level || 'INSUFFICIENT').toUpperCase();
       riskDist[tier] = (riskDist[tier] || 0) + 1;
+
+      if (segment === 'STUDENT') {
+        studentAssessed += 1;
+        if (tier === 'INSUFFICIENT') studentInsufficient += 1;
+      } else {
+        gigAssessed += 1;
+        if (tier === 'INSUFFICIENT') gigInsufficient += 1;
+      }
 
       if (tier === 'LOWER') sectorEntry.lower_risk += 1;
       else if (tier === 'MODERATE') sectorEntry.moderate_risk += 1;
@@ -205,5 +271,21 @@ export function computePortfolioAnalytics(
     score_distribution: scoreDistribution,
     monthly_volume: monthlyVolume,
     sector_risk: Array.from(sectorMap.values()),
+    segment_breakdown: {
+      student_applicants: studentProfileIds.size,
+      gig_worker_applicants: gigProfileIds.size,
+      student_applications: studentApps,
+      gig_worker_applications: gigApps,
+      student_completion_rate:
+        studentApps > 0 ? Number(((studentAssessed / studentApps) * 100).toFixed(1)) : 0,
+      gig_worker_completion_rate:
+        gigApps > 0 ? Number(((gigAssessed / gigApps) * 100).toFixed(1)) : 0,
+      student_insufficient_rate:
+        studentApps > 0 ? Number(((studentInsufficient / studentApps) * 100).toFixed(1)) : 0,
+      gig_worker_insufficient_rate:
+        gigApps > 0 ? Number(((gigInsufficient / gigApps) * 100).toFixed(1)) : 0,
+    },
+    thin_file_distribution: thinFileDist,
+    evidence_source_distribution: evidenceSourceDist,
   };
 }

@@ -3,6 +3,7 @@
 // corruption recovery, and deterministic seed initialization.
 
 import { appendAuditEventToState } from './audit';
+import { createMultiSegmentSeedBundle } from './multiSegmentSeed';
 import { createCanonicalSeedState } from './seedData';
 import {
   DEMO_SCHEMA_VERSION,
@@ -57,11 +58,73 @@ export function migrateDemoState(raw: unknown): CredoraDemoState {
   }
 
   // Future schema migrations can transform older valid versions here.
-  // For unknown or incompatible versions, restore the canonical seed state safely.
-  if (raw.metadata.schemaVersion < DEMO_SCHEMA_VERSION) {
-    return createCanonicalSeedState();
+  if (raw.metadata.schemaVersion === 1) {
+    const ext = createMultiSegmentSeedBundle();
+    const existingUserIds = new Set(raw.users.map((u) => u.id));
+    const existingProfileIds = new Set(raw.applicantProfiles.map((p) => p.id));
+    const existingAppIds = new Set(raw.applications.map((a) => a.id));
+    const existingConsentIds = new Set(raw.consents.map((c) => c.id));
+    const existingSignalIds = new Set(raw.financialSignals.map((s) => s.id));
+    const existingAssessmentIds = new Set(raw.assessments.map((a) => a.id));
+
+    const migratedProfiles = raw.applicantProfiles.map((p) => ({
+      ...p,
+      applicant_segment:
+        p.applicant_segment ?? (p.work_type === 'STUDENT' ? ('STUDENT' as const) : ('GIG_WORKER' as const)),
+    }));
+    const migratedUsers = raw.users.map((u) => ({
+      ...u,
+      applicantSegment:
+        u.applicantSegment ?? (u.role === 'APPLICANT' ? ('GIG_WORKER' as const) : undefined),
+    }));
+    const migratedAssessments = raw.assessments.map((a) => ({
+      ...a,
+      applicantSegment: a.applicantSegment ?? ('GIG_WORKER' as const),
+    }));
+
+    const existingStudentProfiles = isRecord(raw.studentProfiles) ? raw.studentProfiles : {};
+    const existingStudentEvidence = Array.isArray(raw.studentEvidenceRecords)
+      ? raw.studentEvidenceRecords
+      : [];
+    const existingThinFile = isRecord(raw.thinFileDeclarations) ? raw.thinFileDeclarations : {};
+    const existingEvidenceIds = new Set(existingStudentEvidence.map((e) => e.id));
+
+    return {
+      ...raw,
+      metadata: {
+        ...raw.metadata,
+        schemaVersion: DEMO_SCHEMA_VERSION,
+        lastUpdatedAt: new Date().toISOString(),
+      },
+      users: [...migratedUsers, ...ext.users.filter((u) => !existingUserIds.has(u.id))],
+      applicantProfiles: [
+        ...migratedProfiles,
+        ...ext.applicantProfiles.filter((p) => !existingProfileIds.has(p.id)),
+      ],
+      studentProfiles: { ...ext.studentProfiles, ...existingStudentProfiles },
+      studentEvidenceRecords: [
+        ...existingStudentEvidence,
+        ...ext.studentEvidenceRecords.filter((e) => !existingEvidenceIds.has(e.id)),
+      ],
+      thinFileDeclarations: { ...ext.thinFileDeclarations, ...existingThinFile },
+      applications: [
+        ...raw.applications,
+        ...ext.applications.filter((a) => !existingAppIds.has(a.id)),
+      ],
+      consents: [...raw.consents, ...ext.consents.filter((c) => !existingConsentIds.has(c.id))],
+      consentPreferences: { ...ext.consentPreferences, ...raw.consentPreferences },
+      financialSignals: [
+        ...raw.financialSignals,
+        ...ext.financialSignals.filter((s) => !existingSignalIds.has(s.id)),
+      ],
+      assessments: [
+        ...migratedAssessments,
+        ...ext.assessments.filter((a) => !existingAssessmentIds.has(a.id)),
+      ],
+    };
   }
 
+  // For unknown or incompatible versions, restore the canonical seed state safely.
   return createCanonicalSeedState();
 }
 

@@ -3,6 +3,12 @@
 // Applicant and reviewer queries read from the same underlying records.
 
 import type {
+  ApplicantSegment,
+  StudentFinancialEvidence,
+  StudentProfileDetails,
+  ThinFileDeclaration,
+} from '@/types';
+import type {
   BackendApplicantProfileResponse,
   BackendApplicationResponse,
   BackendAuditLogResponse,
@@ -72,6 +78,45 @@ export function getApplicantProfileByUserId(
   state?: CredoraDemoState
 ): BackendApplicantProfileResponse | null {
   return resolveState(state).applicantProfiles.find((p) => p.user_id === userId) ?? null;
+}
+
+export function getApplicantSegmentByProfileId(
+  profileId: string,
+  state?: CredoraDemoState
+): ApplicantSegment {
+  const s = resolveState(state);
+  const profile = s.applicantProfiles.find((p) => p.id === profileId);
+  if (profile?.applicant_segment === 'STUDENT' || profile?.work_type === 'STUDENT') {
+    return 'STUDENT';
+  }
+  if (s.studentProfiles?.[profileId]) {
+    return 'STUDENT';
+  }
+  return 'GIG_WORKER';
+}
+
+export function getStudentProfileByProfileId(
+  profileId: string,
+  state?: CredoraDemoState
+): StudentProfileDetails | null {
+  return resolveState(state).studentProfiles?.[profileId] ?? null;
+}
+
+export function getStudentEvidenceByApplication(
+  applicationId: string,
+  state?: CredoraDemoState
+): StudentFinancialEvidence | null {
+  const records = resolveState(state).studentEvidenceRecords ?? [];
+  const matches = records.filter((r) => r.applicationId === applicationId);
+  return matches.length > 0 ? matches[matches.length - 1] : null;
+}
+
+export function getThinFileDeclaration(
+  applicationOrProfileId: string,
+  state?: CredoraDemoState
+): ThinFileDeclaration | null {
+  const map = resolveState(state).thinFileDeclarations ?? {};
+  return map[applicationOrProfileId] ?? null;
 }
 
 // --- Applications ---

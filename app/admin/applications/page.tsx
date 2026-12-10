@@ -34,6 +34,7 @@ export default function AdminApplicationsPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
+  const [segmentFilter, setSegmentFilter] = useState<string>('ALL');
   const [employmentFilter, setEmploymentFilter] = useState<string>('ALL');
 
   const [allApps, setAllApps] = useState<AdminQueueApplication[]>([]);
@@ -119,10 +120,13 @@ export default function AdminApplicationsPage() {
       riskFilter === 'ALL' ||
       (app.assessment && app.assessment.riskLevel === riskFilter);
 
+    const matchesSegment =
+      segmentFilter === 'ALL' || (app.applicantSegment || 'GIG_WORKER') === segmentFilter;
+
     const matchesEmployment =
       employmentFilter === 'ALL' || app.employmentType === employmentFilter;
 
-    return matchesSearch && matchesStatus && matchesRisk && matchesEmployment;
+    return matchesSearch && matchesStatus && matchesRisk && matchesSegment && matchesEmployment;
   });
 
   const pendingCount = allApps.filter((a) => a.status === 'MANUAL_REVIEW_REQUIRED').length;
@@ -255,6 +259,17 @@ export default function AdminApplicationsPage() {
               </option>
             </select>
 
+            <select
+              value={segmentFilter}
+              onChange={(e) => setSegmentFilter(e.target.value)}
+              aria-label="Filter by applicant segment"
+              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
+            >
+              <option value="ALL">All Segments</option>
+              <option value="STUDENT">Student Thin-File</option>
+              <option value="GIG_WORKER">Gig Worker</option>
+            </select>
+
             {/* Employment Type Select */}
             <select
               value={employmentFilter}
@@ -384,9 +399,14 @@ export default function AdminApplicationsPage() {
 
                       <td className="py-4 px-5">
                         <div className="space-y-0.5">
-                          <span className="font-semibold text-foreground block">
-                            {app.applicantName}
-                          </span>
+                          <div className="flex items-center gap-1.5">
+                            <span className="font-semibold text-foreground">
+                              {app.applicantName}
+                            </span>
+                            <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                              {app.applicantSegment === 'STUDENT' ? 'Student' : 'Gig Worker'}
+                            </Badge>
+                          </div>
                           <span className="text-foreground-secondary text-xs">
                             {app.sectorTag || app.employmentType.replace(/_/g, ' ')}
                           </span>

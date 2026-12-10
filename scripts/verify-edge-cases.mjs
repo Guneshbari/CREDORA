@@ -19,6 +19,7 @@ const files = [
   'lib/demo/types.ts',
   'lib/demo/audit.ts',
   'lib/demo/auth.ts',
+  'lib/demo/multiSegmentSeed.ts',
   'lib/demo/seedData.ts',
   'lib/demo/storage.ts',
   'lib/demo/selectors.ts',
@@ -87,12 +88,12 @@ storeMap.set(typesMod.DEMO_STORAGE_KEY, '{not-valid-json');
 storageMod.clearMemoryDemoStateForTesting();
 const recovered = storageMod.readDemoState();
 assert.equal(recovered.metadata.schemaVersion, typesMod.DEMO_SCHEMA_VERSION);
-assert.equal(recovered.applications.length, 8);
+assert.equal(recovered.applications.length, 14);
 
 storeMap.set(typesMod.DEMO_STORAGE_KEY, JSON.stringify({ metadata: { schemaVersion: 999 } }));
 storageMod.clearMemoryDemoStateForTesting();
 const migrated = storageMod.readDemoState();
-assert.equal(migrated.applications.length, 8);
+assert.equal(migrated.applications.length, 14);
 console.log('PASS 1: Malformed & outdated storage recovery');
 
 // 2. Empty dataset portfolio analytics safety

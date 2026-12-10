@@ -2,6 +2,9 @@
 // Contract Adapter Layer: Bidirectional mappers between FastAPI transport schemas and frontend domain types
 
 import type {
+  ApplicantSegment,
+  ThinFileStatus,
+  SegmentAssessmentStatus,
   RiskLevel,
   ApplicationStatus,
   PortalRole,
@@ -176,10 +179,17 @@ export function adaptApplication(
       ? rawWorkType
       : 'GIG_WORKER';
 
+  const applicantSegment: ApplicantSegment =
+    profile?.applicant_segment === 'STUDENT' || profile?.work_type === 'STUDENT'
+      ? 'STUDENT'
+      : 'GIG_WORKER';
+
   return {
     id: backendApp.id,
     applicantId: backendApp.applicant_profile_id,
     applicantName,
+    applicantSegment,
+    thinFileStatus: assessment?.thinFileStatus,
     phone,
     requestedAmount: Number(backendApp.requested_loan_amount) || 0,
     purpose: backendApp.loan_purpose || 'General Working Capital',
@@ -607,10 +617,31 @@ export function adaptAssessment(
         'Keep recurring platform payouts linked to primary UPI handle.',
       ];
 
+  const applicantSegment =
+    explanation.applicant_segment === 'STUDENT' || explanation.applicant_segment === 'GIG_WORKER'
+      ? (explanation.applicant_segment as ApplicantSegment)
+      : undefined;
+  const thinFileStatus =
+    typeof explanation.thin_file_status === 'string'
+      ? (explanation.thin_file_status as ThinFileStatus)
+      : undefined;
+  const segmentAssessmentStatus =
+    typeof explanation.segment_assessment_status === 'string'
+      ? (explanation.segment_assessment_status as SegmentAssessmentStatus)
+      : undefined;
+  const evidenceCoveragePct =
+    typeof explanation.evidence_coverage_pct === 'number'
+      ? explanation.evidence_coverage_pct
+      : null;
+
   return {
     id: backendAssessment.id,
     applicantId: backendAssessment.application_id,
     applicantName: applicantName || 'Applicant',
+    applicantSegment,
+    thinFileStatus,
+    segmentAssessmentStatus,
+    evidenceCoveragePct,
     score,
     maxScore: 850,
     riskLevel,
@@ -675,9 +706,15 @@ export function adaptBorrowerProfile(
       ? userOrEmail.email
       : undefined;
 
+  const applicantSegment: ApplicantSegment =
+    backendProfile.applicant_segment === 'STUDENT' || backendProfile.work_type === 'STUDENT'
+      ? 'STUDENT'
+      : 'GIG_WORKER';
+
   return {
     id: backendProfile.id,
-    fullName: backendProfile.full_name || 'Gig Worker Applicant',
+    fullName: backendProfile.full_name || (applicantSegment === 'STUDENT' ? 'Student Applicant' : 'Gig Worker Applicant'),
+    applicantSegment,
     phone: backendProfile.phone_number || '',
     email: email || undefined,
     city: backendProfile.city || 'National (All India)',
@@ -740,6 +777,9 @@ export interface AdaptedPortfolioAnalytics {
     avgScore: number | null;
   }[];
   sectorRisk: AdaptedSectorRisk[];
+  segmentBreakdown?: BackendPortfolioAnalytics['segment_breakdown'];
+  thinFileDistribution?: Record<string, number>;
+  evidenceSourceDistribution?: Record<string, number>;
 }
 
 export interface AdaptedSectorRisk {
@@ -860,6 +900,9 @@ export function adaptPortfolioAnalytics(backend: BackendPortfolioAnalytics): Ada
     scoreDistribution,
     monthlyVolume,
     sectorRisk: adaptSectorRisk(backend.sector_risk || []),
+    segmentBreakdown: backend.segment_breakdown,
+    thinFileDistribution: backend.thin_file_distribution,
+    evidenceSourceDistribution: backend.evidence_source_distribution,
   };
 }
 

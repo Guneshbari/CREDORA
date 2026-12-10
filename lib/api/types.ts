@@ -21,7 +21,11 @@ export type BackendReviewOutcomeType =
 export type BackendConsentDataSource =
   | 'PLATFORM'
   | 'FINANCIAL_ACTIVITY'
-  | 'UTILITY';
+  | 'UTILITY'
+  | 'EDUCATION'
+  | 'FINANCIAL_SUPPORT'
+  | 'EMPLOYMENT_INTERNSHIP'
+  | 'ALTERNATIVE_EVIDENCE';
 
 export type BackendSignalSource =
   | 'PLATFORM'
@@ -68,6 +72,7 @@ export interface BackendUserResponse {
 
 export interface BackendApplicantProfileCreate {
   user_id?: string;
+  applicant_segment?: 'STUDENT' | 'GIG_WORKER';
   gig_work_type?: string;
   years_working?: number;
   average_working_days?: number;
@@ -84,6 +89,7 @@ export interface BackendApplicantProfileCreate {
 }
 
 export interface BackendApplicantProfileUpdate {
+  applicant_segment?: 'STUDENT' | 'GIG_WORKER';
   gig_work_type?: string;
   years_working?: number;
   average_working_days?: number;
@@ -102,6 +108,7 @@ export interface BackendApplicantProfileUpdate {
 export interface BackendApplicantProfileResponse {
   id: string;
   user_id: string;
+  applicant_segment?: 'STUDENT' | 'GIG_WORKER';
   gig_work_type?: string;
   years_working?: number | null;
   average_working_days?: number | null;
@@ -434,6 +441,18 @@ export interface BackendPortfolioAnalytics {
   score_distribution: BackendScoreBucket[];
   monthly_volume: BackendMonthlyVolume[];
   sector_risk: BackendSectorRiskItem[];
+  segment_breakdown?: {
+    student_applicants: number;
+    gig_worker_applicants: number;
+    student_applications: number;
+    gig_worker_applications: number;
+    student_completion_rate: number;
+    gig_worker_completion_rate: number;
+    student_insufficient_rate: number;
+    gig_worker_insufficient_rate: number;
+  };
+  thin_file_distribution?: Record<string, number>;
+  evidence_source_distribution?: Record<string, number>;
 }
 
 export interface PortfolioAnalyticsQueryParams {

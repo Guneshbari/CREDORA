@@ -7,6 +7,9 @@ import type {
   CreditAssessmentResult,
   LoginRequest,
   OperationalAlert,
+  StudentFinancialEvidence,
+  StudentProfileDetails,
+  ThinFileDeclaration,
   TokenResponse,
   UserCreateRequest,
   UserResponse,
@@ -66,12 +69,15 @@ import {
   createApplicationRecord,
   grantConsentRecord,
   recordFinancialSignalObservation,
+  recordStudentEvidenceObservation,
   revokeConsentRecord,
   saveReviewDecisionRecord,
+  saveThinFileDeclarationRecord,
   updateApplicantProfileRecord,
   updateApplicationRecord,
   updateApplicationStatusRecord,
   updateConsentPreferencesRecord,
+  upsertStudentProfileRecord,
 } from './mutations';
 import {
   getActiveConsentsByApplication,
@@ -91,6 +97,9 @@ import {
   getOperationalAlerts,
   getReviewsByApplication,
   getReviewsByReviewer,
+  getStudentEvidenceByApplication,
+  getStudentProfileByProfileId,
+  getThinFileDeclaration,
 } from './selectors';
 import { computePortfolioAnalytics } from './analyticsService';
 import { canonicalDemoData } from './canonicalDemoData';
@@ -226,6 +235,38 @@ export class CredoraDemoClient {
     } catch {
       throw new ApiError('Applicant profile not found', 404, { detail: 'Applicant profile not found' });
     }
+  }
+
+  // =========================================================================
+  // 2B. STUDENT PROFILES, EVIDENCE & THIN-FILE DECLARATIONS
+  // =========================================================================
+
+  async getStudentProfile(profileId: string): Promise<StudentProfileDetails | null> {
+    return getStudentProfileByProfileId(profileId);
+  }
+
+  async upsertStudentProfile(details: StudentProfileDetails): Promise<StudentProfileDetails> {
+    return upsertStudentProfileRecord(details, this.getCurrentActorId());
+  }
+
+  async recordStudentEvidence(
+    evidence: Omit<StudentFinancialEvidence, 'id' | 'createdAt' | 'updatedAt'>
+  ): Promise<StudentFinancialEvidence> {
+    return recordStudentEvidenceObservation(evidence, this.getCurrentActorId());
+  }
+
+  async getStudentEvidence(applicationId: string): Promise<StudentFinancialEvidence | null> {
+    return getStudentEvidenceByApplication(applicationId);
+  }
+
+  async saveThinFileDeclaration(
+    declaration: Omit<ThinFileDeclaration, 'id' | 'declaredAt'>
+  ): Promise<ThinFileDeclaration> {
+    return saveThinFileDeclarationRecord(declaration, this.getCurrentActorId());
+  }
+
+  async getThinFileDeclaration(applicationOrProfileId: string): Promise<ThinFileDeclaration | null> {
+    return getThinFileDeclaration(applicationOrProfileId);
   }
 
   // =========================================================================

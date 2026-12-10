@@ -7,15 +7,22 @@ import {
   recordBlockedAssessmentAudit,
   saveGeneratedAssessmentRecord,
 } from './mutations';
-import { SCORING_CONFIG } from './scoringConfig';
-import { computeDeterministicAssessment } from './scoringEngine';
+import { SCORING_CONFIG, STUDENT_SCORING_CONFIG } from './scoringConfig';
+import {
+  computeDeterministicAssessment,
+  computeStudentDeterministicAssessment,
+} from './scoringEngine';
 import {
   getActiveConsentsByApplication,
   getApplicantProfileById,
+  getApplicantSegmentByProfileId,
   getApplicationById,
   getFinancialSignalsByApplication,
   getLatestAssessmentByApplication,
+  getStudentEvidenceByApplication,
+  getStudentProfileByProfileId,
   getTelemetryByApplication,
+  getThinFileDeclaration,
   hasActiveConsent,
 } from './selectors';
 import type { DemoAssessmentRecord, DemoFactorEvaluation } from './types';
@@ -119,7 +126,114 @@ export function generateAssessmentForApplication(
   }
 
   const profile = getApplicantProfileById(application.applicant_profile_id);
+  const segment = getApplicantSegmentByProfileId(application.applicant_profile_id);
   const activeConsents = getActiveConsentsByApplication(applicationId);
+
+  if (segment === 'STUDENT') {
+    const studentProfile = getStudentProfileByProfileId(application.applicant_profile_id);
+    const studentEvidence = getStudentEvidenceByApplication(applicationId);
+    const thinFileDecl =
+      getThinFileDeclaration(applicationId) ||
+      getThinFileDeclaration(application.applicant_profile_id);
+
+    const fingerprint = buildInputFingerprint({
+      applicationId,
+      tenureMonths: null,
+      telemetryId: studentProfile ? 'stu-prof' : 'no-stu-prof',
+      signalId: studentEvidence?.id ?? null,
+      consentIds: activeConsents.map((c) => c.id),
+    });
+
+    const existingLatest = getLatestAssessmentByApplication(applicationId);
+    if (
+      !regenerate &&
+      existingLatest &&
+      existingLatest.scoringMethod === 'RULE_BASED_DEMO' &&
+      existingLatest.inputFingerprint === fingerprint
+    ) {
+      return existingLatest;
+    }
+
+    const scoring = computeStudentDeterministicAssessment({
+      studentProfile,
+      evidence: studentEvidence,
+      thinFileDeclaration: thinFileDecl,
+      hasActiveConsent: consentActive,
+    });
+
+    const { protective, risk, shapValues } = mapFactorsToExplanationPayload(
+      scoring.factorEvaluations
+    );
+    const keyFactors = scoring.factorEvaluations
+      .filter((f) => f.evidenceStatus === 'POSITIVE' || f.evidenceStatus === 'NEGATIVE')
+      .map((f) =>
+        `${f.evidenceStatus === 'POSITIVE' ? '[Strength]' : '[Attention]'} ${f.label}: ${f.interpretation}`
+      );
+    const recommendations =
+      scoring.eligibilityStatus !== 'ELIGIBLE'
+        ? [
+            'Complete your student enrolment details (institution, programme, and academic status).',
+            'Provide at least one declared financial support, earnings, or monthly expense record.',
+          ]
+        : [
+            'Keep scholarship, stipend, or internship documentation details up to date.',
+            'Optional: adding a declared liquid buffer or prior repayment record improves evidence coverage.',
+          ];
+
+    return saveGeneratedAssessmentRecord(
+      {
+        application_id: applicationId,
+        model_version_id: STUDENT_SCORING_CONFIG.modelId,
+        credit_score: scoring.score,
+        score: scoring.score,
+        risk_probability: scoring.riskProbability,
+        risk_level: scoring.riskLevel,
+        confidence: scoring.confidence,
+        assessment_status:
+          scoring.eligibilityStatus === 'ELIGIBLE' ? 'COMPLETED' : 'MANUAL_REVIEW',
+        model_name: STUDENT_SCORING_CONFIG.modelName,
+        model_version: STUDENT_SCORING_CONFIG.modelVersion,
+        key_factors: keyFactors,
+        explanation: {
+          applicant_segment: 'STUDENT',
+          thin_file_status: scoring.thinFileStatus,
+          segment_assessment_status:
+            scoring.eligibilityStatus === 'ELIGIBLE'
+              ? 'ELIGIBLE_FOR_DEMO_ASSESSMENT'
+              : 'INSUFFICIENT_EVIDENCE',
+          evidence_coverage_pct: scoring.evidenceCoveragePct,
+          is_insufficient_evidence: scoring.eligibilityStatus !== 'ELIGIBLE',
+          missing_signals: scoring.missingSignals,
+          disclaimer: scoring.disclaimer,
+          key_protective_factors: protective,
+          key_risk_factors: risk,
+          shap_values: shapValues,
+          recommendations,
+          scoring_method: 'RULE_BASED_DEMO',
+        },
+        isIllustrative: false,
+        scoringMethod: 'RULE_BASED_DEMO',
+        disclaimer: scoring.disclaimer,
+        isDemo: true,
+        applicantSegment: 'STUDENT',
+        thinFileStatus: scoring.thinFileStatus,
+        segmentAssessmentStatus:
+          scoring.eligibilityStatus === 'ELIGIBLE'
+            ? 'ELIGIBLE_FOR_DEMO_ASSESSMENT'
+            : 'INSUFFICIENT_EVIDENCE',
+        evidenceCoveragePct: scoring.evidenceCoveragePct,
+        eligibilityStatus: scoring.eligibilityStatus,
+        inputFingerprint: fingerprint,
+        factorEvaluations: scoring.factorEvaluations,
+      },
+      {
+        isRegeneration: regenerate,
+        actorId: actorId ?? null,
+        actorRole: actorRole ?? 'SYSTEM',
+      }
+    );
+  }
+
   const signals = getFinancialSignalsByApplication(applicationId);
   const telemetryList = getTelemetryByApplication(applicationId);
 

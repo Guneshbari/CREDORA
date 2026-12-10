@@ -36,6 +36,11 @@ const DEMO_PRESETS = {
     email: 'arjun.verma@example.com',
     password: 'Password123!',
   },
+  student: {
+    name: 'Ananya Iyer',
+    email: 'ananya.iyer@example.com',
+    password: 'Password123!',
+  },
   reviewer: {
     name: 'Priya Sharma',
     email: 'reviewer@credora.internal',
@@ -174,23 +179,24 @@ function LoginFormContent() {
     }
   };
 
-  const handleFillDemo = (role: 'applicant' | 'reviewer') => {
+  const handleFillDemo = (presetKey: 'applicant' | 'student' | 'reviewer') => {
     setError(null);
     setAuthStatus('idle');
-    const preset = DEMO_PRESETS[role];
+    const preset = DEMO_PRESETS[presetKey];
     setEmail(preset.email);
     setPassword(preset.password);
-    setActiveRole(role);
+    setActiveRole(presetKey === 'reviewer' ? 'reviewer' : 'applicant');
   };
 
-  const handleDemoLogin = async (role: 'applicant' | 'reviewer') => {
+  const handleDemoLogin = async (presetKey: 'applicant' | 'student' | 'reviewer') => {
     setError(null);
-    const preset = DEMO_PRESETS[role];
+    const preset = DEMO_PRESETS[presetKey];
+    const portalRole = presetKey === 'reviewer' ? 'reviewer' : 'applicant';
 
     // Populate UI fields
     setEmail(preset.email);
     setPassword(preset.password);
-    setActiveRole(role);
+    setActiveRole(portalRole);
 
     setAuthStatus('submitting');
     setIsSubmitting(true);
@@ -199,7 +205,7 @@ function LoginFormContent() {
       const authUser = await login({
         email: preset.email,
         password: preset.password,
-        portalRole: role,
+        portalRole,
       });
 
       setAuthStatus('success');
@@ -477,8 +483,8 @@ function LoginFormContent() {
               All actions pass through strict credential and role verification.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              {/* Applicant Demo Card */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+              {/* Gig Worker Applicant Demo Card */}
               <div className="flex flex-col justify-between p-3 sm:p-3.5 rounded-xl border border-border bg-surface text-left space-y-2 min-w-0">
                 <div>
                   <div className="flex items-center justify-between w-full">
@@ -486,7 +492,7 @@ function LoginFormContent() {
                       Applicant Demo
                     </span>
                     <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
-                      User
+                      Gig Worker
                     </Badge>
                   </div>
                   <p className="text-xs sm:text-sm text-foreground-secondary mt-1 font-semibold truncate">
@@ -516,6 +522,48 @@ function LoginFormContent() {
                     className="flex-1 text-xs h-8 px-2 font-semibold min-w-0 truncate"
                   >
                     Sign In
+                  </Button>
+                </div>
+              </div>
+
+              {/* Student Applicant Demo Card */}
+              <div className="flex flex-col justify-between p-3 sm:p-3.5 rounded-xl border border-border bg-surface text-left space-y-2 min-w-0">
+                <div>
+                  <div className="flex items-center justify-between w-full">
+                    <span className="text-xs sm:text-sm font-bold text-foreground">
+                      Student Demo
+                    </span>
+                    <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
+                      Student
+                    </Badge>
+                  </div>
+                  <p className="text-xs sm:text-sm text-foreground-secondary mt-1 font-semibold truncate">
+                    {DEMO_PRESETS.student.name}
+                  </p>
+                  <div className="text-xs font-mono text-foreground-secondary space-y-1 mt-1.5 bg-surface-highlight/50 p-2 rounded-md border border-border break-all min-w-0">
+                    <div><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.student.email}</div>
+                    <div><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.student.password}</div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2 pt-1.5">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleFillDemo('student')}
+                    className="flex-1 text-xs h-8 px-2 font-medium min-w-0 truncate"
+                  >
+                    Fill Form
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => handleDemoLogin('student')}
+                    disabled={isSubmitting}
+                    className="flex-1 text-xs h-8 px-2 font-semibold min-w-0 truncate"
+                  >
+                    Student In
                   </Button>
                 </div>
               </div>

@@ -30,7 +30,11 @@ import {
   ApiError,
   type BackendCreditAssessmentResponse,
 } from '@/lib/api';
-import type { CreditAssessmentResult } from '@/types';
+import type {
+  CreditAssessmentResult,
+  StudentFinancialEvidence,
+  StudentProfileDetails,
+} from '@/types';
 
 interface ResultPageProps {
   params: Promise<{ id: string }>;
@@ -45,6 +49,8 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
   const [error, setError] = useState<string | null>(null);
   const [assessment, setAssessment] = useState<CreditAssessmentResult | null>(null);
   const [cashflowSeries, setCashflowSeries] = useState<CashflowDataPoint[] | null>(null);
+  const [studentProfile, setStudentProfile] = useState<StudentProfileDetails | null>(null);
+  const [studentEvidence, setStudentEvidence] = useState<StudentFinancialEvidence | null>(null);
 
   useEffect(() => {
     if (id === 'demo') {
@@ -93,6 +99,18 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
 
       const adapted = adaptAssessment(rawAssessment);
       setAssessment(adapted);
+
+      if (adapted.applicantSegment === 'STUDENT') {
+        const [stuProf, stuEvd] = await Promise.all([
+          api.getStudentProfile(appRecord.applicant_profile_id).catch(() => null),
+          api.getStudentEvidence(appId).catch(() => null),
+        ]);
+        setStudentProfile(stuProf);
+        setStudentEvidence(stuEvd);
+      } else {
+        setStudentProfile(null);
+        setStudentEvidence(null);
+      }
 
       // 3. Fetch real telemetry series if available to populate verified inflow rhythm curve
       try {
@@ -377,35 +395,138 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
         <FeatureContributionCard contributions={assessment.featureContributions} />
       </section>
 
-      {/* 6. CASHFLOW VOLATILITY TRACKING CHART */}
-      {!assessment.isInsufficientEvidence && assessment.volatilityProfile && (
+      {/* 6. SEGMENT-SPECIFIC EVIDENCE SUMMARY OR CASHFLOW VOLATILITY CHART */}
+      {assessment.applicantSegment === 'STUDENT' ? (
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground-secondary">
-              Weekly Inflow Rhythm & Rebound Curve
+              Student Education &amp; Financial Support Evidence
             </h2>
-            <span className="text-xs sm:text-sm text-foreground-secondary font-medium">Verified Telemetry</span>
+            <span className="text-xs text-foreground-secondary font-mono">
+              Self-Declared / Synthetic Demo
+            </span>
           </div>
+          <Card className="p-6 bg-surface border border-border space-y-4">
+            {studentProfile && (
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pb-4 border-b border-border text-xs">
+                <div>
+                  <span className="text-foreground-secondary block">Institution</span>
+                  <span className="font-semibold text-foreground">{studentProfile.institutionName}</span>
+                </div>
+                <div>
+                  <span className="text-foreground-secondary block">Programme &amp; Year</span>
+                  <span className="font-semibold text-foreground">
+                    {studentProfile.courseOrProgramme} ({studentProfile.academicYearOrSemester})
+                  </span>
+                </div>
+                <div>
+                  <span className="text-foreground-secondary block">Enrolment Status</span>
+                  <span className="font-mono font-semibold text-foreground">
+                    {studentProfile.enrolmentStatus.replace(/_/g, ' ')}
+                  </span>
+                </div>
+              </div>
+            )}
+            {studentEvidence ? (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3 text-xs">
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
+                  <div className="flex justify-between">
+                    <span className="font-semibold text-foreground">Scholarship</span>
+                    <Badge variant="outline" className="text-[10px]">{studentEvidence.scholarshipProvenance}</Badge>
+                  </div>
+                  <div className="font-mono text-foreground">
+                    {studentEvidence.scholarshipAvailability === 'AVAILABLE' && studentEvidence.scholarshipAmount !== null
+                      ? `₹${studentEvidence.scholarshipAmount.toLocaleString('en-IN')} (${studentEvidence.scholarshipFrequency})`
+                      : studentEvidence.scholarshipAvailability}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
+                  <div className="flex justify-between">
+                    <span className="font-semibold text-foreground">Stipend</span>
+                    <Badge variant="outline" className="text-[10px]">{studentEvidence.stipendProvenance}</Badge>
+                  </div>
+                  <div className="font-mono text-foreground">
+                    {studentEvidence.stipendAvailability === 'AVAILABLE' && studentEvidence.stipendAmount !== null
+                      ? `₹${studentEvidence.stipendAmount.toLocaleString('en-IN')} (${studentEvidence.stipendFrequency})`
+                      : studentEvidence.stipendAvailability}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
+                  <div className="flex justify-between">
+                    <span className="font-semibold text-foreground">Internship / Part-Time</span>
+                    <Badge variant="outline" className="text-[10px]">{studentEvidence.internshipProvenance}</Badge>
+                  </div>
+                  <div className="font-mono text-foreground">
+                    {studentEvidence.internshipAvailability === 'AVAILABLE' || studentEvidence.partTimeAvailability === 'AVAILABLE'
+                      ? `Internship: ₹${(studentEvidence.internshipAmount ?? 0).toLocaleString('en-IN')} • Part-time: ₹${(studentEvidence.partTimeAmount ?? 0).toLocaleString('en-IN')}`
+                      : 'Not applicable / None'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
+                  <div className="flex justify-between">
+                    <span className="font-semibold text-foreground">Family Support (External)</span>
+                    <Badge variant="outline" className="text-[10px]">{studentEvidence.familySupportProvenance}</Badge>
+                  </div>
+                  <div className="font-mono text-foreground">
+                    {studentEvidence.familySupportAvailability === 'AVAILABLE' && studentEvidence.familySupportAmount !== null
+                      ? `₹${studentEvidence.familySupportAmount.toLocaleString('en-IN')} (${studentEvidence.familySupportFrequency})`
+                      : studentEvidence.familySupportAvailability}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
+                  <span className="font-semibold text-foreground block">Monthly Expenses &amp; Obligations</span>
+                  <div className="font-mono text-foreground">
+                    Edu: {studentEvidence.educationExpensesMonthly !== null ? `₹${studentEvidence.educationExpensesMonthly.toLocaleString('en-IN')}` : 'N/A'} •
+                    Living: {studentEvidence.livingExpensesMonthly !== null ? `₹${studentEvidence.livingExpensesMonthly.toLocaleString('en-IN')}` : 'N/A'} •
+                    Oblig: {studentEvidence.existingObligationsMonthly !== null ? `₹${studentEvidence.existingObligationsMonthly.toLocaleString('en-IN')}` : 'N/A'}
+                  </div>
+                </div>
+                <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
+                  <span className="font-semibold text-foreground block">Optional Liquid Buffer</span>
+                  <div className="font-mono text-foreground">
+                    {studentEvidence.liquidBufferAmount !== null
+                      ? `₹${studentEvidence.liquidBufferAmount.toLocaleString('en-IN')}`
+                      : 'Unavailable (Neutral)'}
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <p className="text-xs text-foreground-secondary">No student evidence record attached.</p>
+            )}
+          </Card>
+        </section>
+      ) : (
+        <>
+          {!assessment.isInsufficientEvidence && assessment.volatilityProfile && (
+            <section className="space-y-3">
+              <div className="flex items-center justify-between">
+                <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground-secondary">
+                  Weekly Inflow Rhythm & Rebound Curve
+                </h2>
+                <span className="text-xs sm:text-sm text-foreground-secondary font-medium">Simulated / Demo Telemetry</span>
+              </div>
 
-          <CashflowVolatilityChart
-            data={cashflowSeries || undefined}
-            recoveryRate={
-              assessment.volatilityProfile.recoveryRateAfterLowIncome != null
-                ? Math.round(assessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
-                : null
-            }
-            title="Verified Inflow Rhythm & Rebound Curve"
-          />
-        </section>
-      )}
-      {assessment.isInsufficientEvidence && (
-        <section className="p-6 rounded-2xl bg-surface border border-border text-center space-y-2">
-          <TrendingUp className="size-6 text-foreground-secondary mx-auto" />
-          <h3 className="text-sm font-semibold text-foreground">Cashflow Rhythm Curve Unavailable</h3>
-          <p className="text-xs sm:text-sm text-foreground-secondary max-w-md mx-auto">
-            Continuous cashflow and recovery trajectory tracking requires at least 30 days of observed platform inflow telemetry.
-          </p>
-        </section>
+              <CashflowVolatilityChart
+                data={cashflowSeries || undefined}
+                recoveryRate={
+                  assessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                    ? Math.round(assessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
+                    : null
+                }
+                title="Inflow Rhythm & Rebound Curve (Demo)"
+              />
+            </section>
+          )}
+          {assessment.isInsufficientEvidence && (
+            <section className="p-6 rounded-2xl bg-surface border border-border text-center space-y-2">
+              <TrendingUp className="size-6 text-foreground-secondary mx-auto" />
+              <h3 className="text-sm font-semibold text-foreground">Cashflow Rhythm Curve Unavailable</h3>
+              <p className="text-xs sm:text-sm text-foreground-secondary max-w-md mx-auto">
+                Continuous cashflow and recovery trajectory tracking requires at least 30 days of observed platform inflow telemetry.
+              </p>
+            </section>
+          )}
+        </>
       )}
 
       {/* 7. STATUTORY DPDP & MODEL DISCLAIMER */}

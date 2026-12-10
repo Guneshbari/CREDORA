@@ -13,6 +13,7 @@ import type {
   BackendReviewOutcomeResponse,
 } from '@/lib/api/types';
 import { computeDemoPassphraseVerifier } from './auth';
+import { createMultiSegmentSeedBundle } from './multiSegmentSeed';
 import {
   DEMO_SCHEMA_VERSION,
   type CredoraDemoState,
@@ -970,6 +971,33 @@ export function createCanonicalSeedState(nowIso: string = new Date().toISOString
     },
   ];
 
+  const ext = createMultiSegmentSeedBundle();
+  const allUsers = [
+    ...users.map((u) => ({
+      ...u,
+      applicantSegment: u.role === 'APPLICANT' ? ('GIG_WORKER' as const) : undefined,
+    })),
+    ...ext.users,
+  ];
+  const allProfiles = [
+    ...applicantProfiles.map((p) => ({
+      ...p,
+      applicant_segment: 'GIG_WORKER' as const,
+    })),
+    ...ext.applicantProfiles,
+  ];
+  const allApplications = [...applications, ...ext.applications];
+  const allConsents = [...consents, ...ext.consents];
+  const allConsentPrefs = { ...consentPreferences, ...ext.consentPreferences };
+  const allSignals = [...financialSignals, ...ext.financialSignals];
+  const allAssessments = [
+    ...assessments.map((a) => ({
+      ...a,
+      applicantSegment: 'GIG_WORKER' as const,
+    })),
+    ...ext.assessments,
+  ];
+
   return {
     metadata: {
       schemaVersion: DEMO_SCHEMA_VERSION,
@@ -977,22 +1005,25 @@ export function createCanonicalSeedState(nowIso: string = new Date().toISOString
       lastUpdatedAt: nowIso,
       lastResetAt: null,
       demoNotice:
-        'CREDORA Demo Store: All users, gig-worker financials, telemetry, and assessments are synthetic.',
+        'CREDORA Demo Store: All users, student/gig-worker financials, telemetry, and assessments are synthetic.',
       seedRecordCounts: {
-        users: users.length,
-        profiles: applicantProfiles.length,
-        applications: applications.length,
+        users: allUsers.length,
+        profiles: allProfiles.length,
+        applications: allApplications.length,
       },
     },
-    users,
+    users: allUsers,
     activeSessionUserId: null,
-    applicantProfiles,
-    applications,
-    consents,
-    consentPreferences,
-    financialSignals,
+    applicantProfiles: allProfiles,
+    studentProfiles: ext.studentProfiles,
+    studentEvidenceRecords: ext.studentEvidenceRecords,
+    thinFileDeclarations: ext.thinFileDeclarations,
+    applications: allApplications,
+    consents: allConsents,
+    consentPreferences: allConsentPrefs,
+    financialSignals: allSignals,
     telemetryRecords,
-    assessments,
+    assessments: allAssessments,
     reviews,
     operationalAlerts,
     modelVersions,

@@ -53,10 +53,122 @@ export interface SHAPContribution {
   explanationText: string;
 }
 
+export type ApplicantSegment = 'STUDENT' | 'GIG_WORKER';
+
+export type ThinFileStatus =
+  | 'NO_TRADITIONAL_CREDIT_HISTORY'
+  | 'LIMITED_CREDIT_HISTORY'
+  | 'UNKNOWN'
+  | 'HAS_CREDIT_HISTORY';
+
+export type EvidenceSourceType =
+  | 'SELF_DECLARED'
+  | 'SYNTHETIC_DEMO'
+  | 'DOCUMENT_METADATA_DEMO'
+  | 'SIMULATED_OBSERVATION';
+
+export type EvidenceAvailabilityStatus =
+  | 'AVAILABLE'
+  | 'UNAVAILABLE'
+  | 'PENDING_VERIFICATION'
+  | 'NOT_APPLICABLE';
+
+export type SegmentAssessmentStatus =
+  | 'ELIGIBLE_FOR_DEMO_ASSESSMENT'
+  | 'INSUFFICIENT_EVIDENCE'
+  | 'CONSENT_REQUIRED'
+  | 'MANUAL_REVIEW_REQUIRED';
+
+export type SupportFrequency = 'MONTHLY' | 'SEMESTER' | 'ANNUAL' | 'ONE_TIME' | 'NONE';
+
+export interface StudentProfileDetails {
+  applicantProfileId: string;
+  institutionName: string;
+  institutionType: 'UNIVERSITY' | 'COLLEGE' | 'POLYTECHNIC' | 'VOCATIONAL' | 'OTHER';
+  courseOrProgramme: string;
+  fieldOfStudy: string;
+  academicYearOrSemester: string;
+  expectedGraduationMonthYear: string;
+  enrolmentStatus: 'FULL_TIME' | 'PART_TIME' | 'CONTINUING' | 'UNAVAILABLE';
+  scholarshipStatus: 'ACTIVE' | 'NONE' | 'PENDING' | 'UNAVAILABLE';
+  internshipStatus: 'ACTIVE' | 'COMPLETED' | 'NONE' | 'UNAVAILABLE';
+  partTimeStatus: 'ACTIVE' | 'NONE' | 'UNAVAILABLE';
+  city: string;
+}
+
+export interface StudentFinancialEvidence {
+  id: string;
+  applicationId: string;
+  applicantProfileId: string;
+  // Scholarship
+  scholarshipAmount: number | null;
+  scholarshipFrequency: SupportFrequency;
+  scholarshipDurationMonths: number | null;
+  scholarshipSource: string | null;
+  scholarshipProvenance: EvidenceSourceType;
+  scholarshipAvailability: EvidenceAvailabilityStatus;
+  // Stipend
+  stipendAmount: number | null;
+  stipendFrequency: SupportFrequency;
+  stipendDurationMonths: number | null;
+  stipendSource: string | null;
+  stipendProvenance: EvidenceSourceType;
+  stipendAvailability: EvidenceAvailabilityStatus;
+  // Part-time earnings
+  partTimeAmount: number | null;
+  partTimeFrequency: SupportFrequency;
+  partTimeSource: string | null;
+  partTimeProvenance: EvidenceSourceType;
+  partTimeAvailability: EvidenceAvailabilityStatus;
+  // Internship earnings
+  internshipAmount: number | null;
+  internshipFrequency: SupportFrequency;
+  internshipSource: string | null;
+  internshipProvenance: EvidenceSourceType;
+  internshipAvailability: EvidenceAvailabilityStatus;
+  // Family support (explicitly external support, not earned income)
+  familySupportAmount: number | null;
+  familySupportFrequency: SupportFrequency;
+  familySupportProvenance: EvidenceSourceType;
+  familySupportAvailability: EvidenceAvailabilityStatus;
+  // Other declared regular support
+  otherSupportAmount: number | null;
+  otherSupportFrequency: SupportFrequency;
+  otherSupportCategory: string | null;
+  otherSupportProvenance: EvidenceSourceType;
+  otherSupportAvailability: EvidenceAvailabilityStatus;
+  // Expenses & Obligations
+  educationExpensesMonthly: number | null;
+  livingExpensesMonthly: number | null;
+  existingObligationsMonthly: number | null;
+  liquidBufferAmount: number | null;
+  // Optional consented transaction-evidence demo status
+  transactionEvidenceStatus: EvidenceAvailabilityStatus;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ThinFileDeclaration {
+  id: string;
+  applicationId?: string | null;
+  applicantProfileId: string;
+  thinFileStatus: ThinFileStatus;
+  hasPriorCreditAccounts: boolean | null;
+  creditHistoryDurationMonths: number | null;
+  priorRepaymentExperience: 'ON_TIME' | 'OCCASIONAL_DELAY' | 'NONE' | 'UNAVAILABLE';
+  evidenceSource: EvidenceSourceType;
+  availabilityStatus: EvidenceAvailabilityStatus;
+  declaredAt: string;
+}
+
 export interface CreditAssessmentResult {
   id: string;
   applicantId: string;
   applicantName: string;
+  applicantSegment?: ApplicantSegment;
+  thinFileStatus?: ThinFileStatus;
+  segmentAssessmentStatus?: SegmentAssessmentStatus;
+  evidenceCoveragePct?: number | null;
   score: number | null; // e.g. 742, or null if insufficient evidence
   maxScore: number; // 850
   riskLevel: RiskLevel;
@@ -105,6 +217,8 @@ export interface CreditApplication {
   id: string;
   applicantId: string;
   applicantName: string;
+  applicantSegment?: ApplicantSegment;
+  thinFileStatus?: ThinFileStatus;
   phone: string;
   requestedAmount: number;
   purpose: string;
@@ -118,6 +232,7 @@ export interface CreditApplication {
 export interface BorrowerProfile {
   id: string;
   fullName: string;
+  applicantSegment?: ApplicantSegment;
   phone: string;
   email?: string;
   city: string;

@@ -18,6 +18,7 @@ export function CreditScoreCard({
   onClick,
 }: CreditScoreCardProps) {
   const isInsufficient = assessment.score === null || Boolean(assessment.isInsufficientEvidence);
+  const isStudent = assessment.applicantSegment === 'STUDENT';
 
   return (
     <MotionCard
@@ -28,9 +29,14 @@ export function CreditScoreCard({
       {/* Header Row */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5 text-xs text-foreground-secondary font-semibold uppercase tracking-wider">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs text-foreground-secondary font-semibold uppercase tracking-wider">
             <Sparkles className="size-3.5 text-foreground" />
-            <span>Alternative Credit Evaluation</span>
+            <span>{isStudent ? 'Student Thin-File Evaluation' : 'Alternative Credit Evaluation'}</span>
+            {assessment.thinFileStatus && (
+              <span className="px-2 py-0.5 rounded-full bg-surface-highlight border border-border text-[10px] font-mono text-foreground">
+                {assessment.thinFileStatus.replace(/_/g, ' ')}
+              </span>
+            )}
             {assessment.modelName && (
               <span className="font-mono text-xs text-foreground-secondary lowercase">
                 • {assessment.modelName}{assessment.modelVersion ? ` v${assessment.modelVersion}` : ''}
@@ -57,7 +63,9 @@ export function CreditScoreCard({
             </span>
           </div>
           <p className="text-sm text-foreground-secondary leading-relaxed max-w-xl">
-            Alternative telemetry is insufficient to safely synthesize a reliable credit score. Under CREDORA model governance, scores are not fabricated without sufficient verified cashflow history.
+            {isStudent
+              ? 'Submitted student education and financial support evidence is insufficient for a rule-based demo score. Scores are never fabricated without minimum required evidence.'
+              : 'Alternative telemetry is insufficient to safely synthesize a reliable credit score. Under CREDORA model governance, scores are not fabricated without sufficient cashflow history.'}
           </p>
         </div>
       ) : (
@@ -86,10 +94,17 @@ export function CreditScoreCard({
 
         <div>
           <span className="text-xs sm:text-sm text-foreground-secondary block flex items-center gap-1">
-            <ShieldCheck className="size-3.5 text-foreground-secondary" /> Data Confidence
+            <ShieldCheck className="size-3.5 text-foreground-secondary" />{' '}
+            {isStudent ? 'Evidence Coverage' : 'Data Confidence'}
           </span>
           <span className="text-sm sm:text-base font-bold text-foreground font-mono mt-0.5 block">
-            {assessment.modelConfidence !== null && assessment.modelConfidence !== undefined && assessment.modelConfidence > 0
+            {isStudent
+              ? assessment.evidenceCoveragePct !== null && assessment.evidenceCoveragePct !== undefined
+                ? `${assessment.evidenceCoveragePct}% Categories Supplied`
+                : 'N/A'
+              : assessment.modelConfidence !== null &&
+                assessment.modelConfidence !== undefined &&
+                assessment.modelConfidence > 0
               ? `${assessment.modelConfidence}% High Confidence`
               : 'N/A (Insufficient telemetry)'}
           </span>
@@ -97,10 +112,13 @@ export function CreditScoreCard({
 
         <div className="col-span-2 sm:col-span-1">
           <span className="text-xs sm:text-sm text-foreground-secondary block flex items-center gap-1">
-            <Activity className="size-3.5 text-foreground-secondary" /> Shock Recovery
+            <Activity className="size-3.5 text-foreground-secondary" />{' '}
+            {isStudent ? 'Assessment Pathway' : 'Shock Recovery'}
           </span>
           <span className="text-sm sm:text-base font-bold text-foreground font-mono mt-0.5 block">
-            {isInsufficient || assessment.volatilityProfile?.recoveryRateAfterLowIncome == null
+            {isStudent
+              ? 'Student Rule Rubric (Demo)'
+              : isInsufficient || assessment.volatilityProfile?.recoveryRateAfterLowIncome == null
               ? 'Uncalculated (N/A)'
               : `${Math.round(assessment.volatilityProfile.recoveryRateAfterLowIncome * 100)}% Rebound Rate`}
           </span>

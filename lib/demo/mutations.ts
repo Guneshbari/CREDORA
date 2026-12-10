@@ -3,6 +3,11 @@
 // and automatically record sanitized audit events.
 
 import type {
+  StudentFinancialEvidence,
+  StudentProfileDetails,
+  ThinFileDeclaration,
+} from '@/types';
+import type {
   BackendApplicantProfileCreate,
   BackendApplicantProfileResponse,
   BackendApplicantProfileUpdate,
@@ -134,6 +139,8 @@ export function createApplicantProfileRecord(
     const profile: BackendApplicantProfileResponse = {
       id: makeDeterministicId('PROF', state.applicantProfiles.length),
       user_id: userId,
+      applicant_segment:
+        input.applicant_segment ?? (input.work_type === 'STUDENT' ? 'STUDENT' : 'GIG_WORKER'),
       full_name: input.full_name ?? null,
       phone_number: input.phone_number ?? null,
       city: input.city ?? null,
@@ -871,6 +878,148 @@ export function activateModelVersionRecord(
     throw new Error(`Failed to activate model version: ${modelVersionId}`);
   }
   return activated;
+}
+
+export function upsertStudentProfileRecord(
+  details: StudentProfileDetails,
+  actorId?: string | null
+): StudentProfileDetails {
+  let saved: StudentProfileDetails | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    saved = details;
+
+    const nextProfiles = state.applicantProfiles.map((p) =>
+      p.id === details.applicantProfileId
+        ? {
+            ...p,
+            applicant_segment: 'STUDENT' as const,
+            work_type: 'STUDENT',
+            gig_work_type: `Student — ${details.courseOrProgramme}`,
+            city: details.city || p.city,
+            updated_at: nowIso,
+          }
+        : p
+    );
+
+    const next: CredoraDemoState = {
+      ...state,
+      applicantProfiles: nextProfiles,
+      studentProfiles: {
+        ...(state.studentProfiles || {}),
+        [details.applicantProfileId]: details,
+      },
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'STUDENT_PROFILE_UPSERTED',
+        entityType: 'STUDENT_PROFILE',
+        entityId: details.applicantProfileId,
+        userId: actorId ?? null,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: {
+          enrolment_status: details.enrolmentStatus,
+          scholarship_status: details.scholarshipStatus,
+        },
+      },
+      nowIso
+    );
+  });
+
+  if (!saved) throw new Error('Failed to save student profile.');
+  return saved;
+}
+
+export function recordStudentEvidenceObservation(
+  evidence: Omit<StudentFinancialEvidence, 'id' | 'createdAt' | 'updatedAt'>,
+  actorId?: string | null
+): StudentFinancialEvidence {
+  let saved: StudentFinancialEvidence | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const record: StudentFinancialEvidence = {
+      ...evidence,
+      id: makeDeterministicId('SEVD', (state.studentEvidenceRecords || []).length + 9500),
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    saved = record;
+
+    const next: CredoraDemoState = {
+      ...state,
+      studentEvidenceRecords: [...(state.studentEvidenceRecords || []), record],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'STUDENT_EVIDENCE_RECORDED',
+        entityType: 'STUDENT_EVIDENCE',
+        entityId: record.id,
+        userId: actorId ?? null,
+        applicationId: record.applicationId,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: {
+          scholarship_availability: record.scholarshipAvailability,
+          family_support_availability: record.familySupportAvailability,
+        },
+      },
+      nowIso
+    );
+  });
+
+  if (!saved) throw new Error('Failed to record student evidence.');
+  return saved;
+}
+
+export function saveThinFileDeclarationRecord(
+  declaration: Omit<ThinFileDeclaration, 'id' | 'declaredAt'>,
+  actorId?: string | null
+): ThinFileDeclaration {
+  let saved: ThinFileDeclaration | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const key = declaration.applicationId || declaration.applicantProfileId;
+    const record: ThinFileDeclaration = {
+      ...declaration,
+      id: makeDeterministicId('TFD', Object.keys(state.thinFileDeclarations || {}).length + 9500),
+      declaredAt: nowIso,
+    };
+    saved = record;
+
+    const next: CredoraDemoState = {
+      ...state,
+      thinFileDeclarations: {
+        ...(state.thinFileDeclarations || {}),
+        [key]: record,
+      },
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'THIN_FILE_DECLARATION_SAVED',
+        entityType: 'THIN_FILE_DECLARATION',
+        entityId: record.id,
+        userId: actorId ?? null,
+        applicationId: declaration.applicationId ?? null,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: { thin_file_status: record.thinFileStatus },
+      },
+      nowIso
+    );
+  });
+
+  if (!saved) throw new Error('Failed to save thin-file declaration.');
+  return saved;
 }
 
 export function resetDemoInfrastructure(actorId?: string | null): CredoraDemoState {

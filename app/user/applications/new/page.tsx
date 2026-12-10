@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -14,6 +14,7 @@ import {
   Activity,
   CreditCard,
   FileCheck2,
+  GraduationCap,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,6 +22,8 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { ApplicationFormSchema, type ApplicationFormData } from '@/lib/validation';
+import { StudentApplicationWizard } from '@/components/user/StudentApplicationWizard';
+import type { ApplicantSegment } from '@/types';
 import { useAuth } from '@/components/auth/AuthContext';
 import {
   api,
@@ -40,7 +43,26 @@ const STEPS = [
 export default function NewApplicationPage() {
   const router = useRouter();
   const { user } = useAuth();
+  const [selectedSegment, setSelectedSegment] = useState<ApplicantSegment>('GIG_WORKER');
   const [currentStep, setCurrentStep] = useState(1);
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id) return;
+    Promise.resolve().then(async () => {
+      try {
+        const prof = await api.getApplicantByUserId(user.id);
+        if (active && (prof.applicant_segment === 'STUDENT' || prof.work_type === 'STUDENT')) {
+          setSelectedSegment('STUDENT');
+        }
+      } catch {
+        // Default to GIG_WORKER if profile doesn't exist yet
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
   const [submissionPhase, setSubmissionPhase] = useState('');
@@ -393,11 +415,53 @@ export default function NewApplicationPage() {
           Alternative Credit Evaluation Intake
         </h1>
         <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
-          CREDORA doesn&apos;t require traditional credit bureau history. Share your verified platform and cashflow rhythm
-          to generate an explainable, volatility-aware assessment.
+          Alternative credit assessment for individuals with limited or no traditional credit history. Select your applicant segment below.
         </p>
       </div>
 
+      {/* SEGMENT SELECTOR */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button
+          type="button"
+          onClick={() => setSelectedSegment('GIG_WORKER')}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+            selectedSegment === 'GIG_WORKER'
+              ? 'border-primary bg-surface-highlight shadow-xs'
+              : 'border-border bg-surface hover:bg-surface-elevated'
+          }`}
+        >
+          <Briefcase className="size-5 text-foreground shrink-0 mt-0.5" />
+          <div>
+            <div className="text-sm font-bold text-foreground">Gig Worker / Independent Earner</div>
+            <p className="text-xs text-foreground-secondary mt-0.5">
+              Delivery partners, ride-hailing, home services, freelancers &amp; informal vendors.
+            </p>
+          </div>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setSelectedSegment('STUDENT')}
+          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
+            selectedSegment === 'STUDENT'
+              ? 'border-primary bg-surface-highlight shadow-xs'
+              : 'border-border bg-surface hover:bg-surface-elevated'
+          }`}
+        >
+          <GraduationCap className="size-5 text-foreground shrink-0 mt-0.5" />
+          <div>
+            <div className="text-sm font-bold text-foreground">Student (Thin-File Pathway)</div>
+            <p className="text-xs text-foreground-secondary mt-0.5">
+              Students with education support, scholarships, stipends, internships, or part-time earnings.
+            </p>
+          </div>
+        </button>
+      </div>
+
+      {selectedSegment === 'STUDENT' ? (
+        <StudentApplicationWizard />
+      ) : (
+        <>
       {/* 2. PROGRESS STEPPER WITH RESTRAINED MONOCHROME INDICATORS */}
       <div className="grid grid-cols-5 gap-2 pt-2">
         {STEPS.map((s) => {
@@ -900,6 +964,8 @@ export default function NewApplicationPage() {
           </Button>
         </div>
       </Card>
+        </>
+      )}
     </PageTransition>
   );
 }

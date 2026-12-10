@@ -52,6 +52,9 @@ import type {
   CreditApplication,
   RiskLevel,
   FactorSummary,
+  StudentFinancialEvidence,
+  StudentProfileDetails,
+  ThinFileDeclaration,
 } from '@/types';
 
 type AdminDossierApplication = CreditApplication & {
@@ -86,6 +89,9 @@ export default function AdminApplicationDetailPage({
   const [assessmentHistory, setAssessmentHistory] = useState<BackendAssessment[]>([]);
   const [consents, setConsents] = useState<BackendConsent[]>([]);
   const [financialSignals, setFinancialSignals] = useState<BackendFinancialSignal[]>([]);
+  const [studentProfile, setStudentProfile] = useState<StudentProfileDetails | null>(null);
+  const [studentEvidence, setStudentEvidence] = useState<StudentFinancialEvidence | null>(null);
+  const [thinFileDecl, setThinFileDecl] = useState<ThinFileDeclaration | null>(null);
   // P3-06: Application term editing state
   const [rawAppRecord, setRawAppRecord] = useState<BackendApplication | null>(null);
   const [isEditingTerms, setIsEditingTerms] = useState<boolean>(false);
@@ -152,6 +158,22 @@ export default function AdminApplicationDetailPage({
         assessment ? adaptAssessment(assessment) : null,
         latestReview ? adaptReviewOutcome(latestReview) : null
       );
+
+      if (adapted.applicantSegment === 'STUDENT' && rawApp.applicant_profile_id) {
+        const [stuProf, stuEvd, tfd] = await Promise.all([
+          api.getStudentProfile(rawApp.applicant_profile_id).catch(() => null),
+          api.getStudentEvidence(id).catch(() => null),
+          api.getThinFileDeclaration(id).catch(() => null),
+        ]);
+        setStudentProfile(stuProf);
+        setStudentEvidence(stuEvd);
+        setThinFileDecl(tfd);
+      } else {
+        setStudentProfile(null);
+        setStudentEvidence(null);
+        const tfd = await api.getThinFileDeclaration(id).catch(() => null);
+        setThinFileDecl(tfd);
+      }
 
       const appData = {
         ...adapted,
@@ -419,6 +441,14 @@ export default function AdminApplicationDetailPage({
               {application.id}
             </h1>
             <StatusBadge status={application.status} />
+            <Badge variant="outline" className="text-xs py-0.5 px-2.5">
+              {application.applicantSegment === 'STUDENT' ? 'Student Thin-File' : 'Gig Worker'}
+            </Badge>
+            {(thinFileDecl?.thinFileStatus || assessment?.thinFileStatus) && (
+              <Badge variant="secondary" className="text-[11px] font-mono py-0.5 px-2">
+                {(thinFileDecl?.thinFileStatus || assessment?.thinFileStatus || '').replace(/_/g, ' ')}
+              </Badge>
+            )}
             {assessment && (
               <RiskBadge
                 riskLevel={assessment.riskLevel}
@@ -564,9 +594,65 @@ export default function AdminApplicationDetailPage({
 
           <div className="space-y-1.5">
             <div className="font-semibold text-foreground-secondary uppercase tracking-wider text-[11px]">
-              Observed Signals &amp; 90-Day Telemetry
+              {application.applicantSegment === 'STUDENT'
+                ? 'Student Education & Financial Support (Self-Declared / Demo)'
+                : 'Observed Signals & 90-Day Telemetry'}
             </div>
-            {financialSignals.length === 0 ? (
+            {application.applicantSegment === 'STUDENT' ? (
+              !studentProfile && !studentEvidence ? (
+                <p className="text-foreground-muted">
+                  Unavailable — no student education or support evidence recorded.
+                </p>
+              ) : (
+                <div className="p-2.5 rounded-lg bg-surface-elevated border border-border space-y-1.5">
+                  {studentProfile && (
+                    <div className="pb-1.5 border-b border-border space-y-0.5">
+                      <div className="font-semibold text-foreground">{studentProfile.institutionName}</div>
+                      <div className="text-foreground-secondary">
+                        {studentProfile.courseOrProgramme} ({studentProfile.academicYearOrSemester}) •{' '}
+                        {studentProfile.enrolmentStatus.replace(/_/g, ' ')}
+                      </div>
+                    </div>
+                  )}
+                  {studentEvidence && (
+                    <>
+                      <div className="flex justify-between">
+                        <span className="text-foreground-secondary">Scholarship ({studentEvidence.scholarshipProvenance}):</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {studentEvidence.scholarshipAvailability === 'AVAILABLE' && studentEvidence.scholarshipAmount !== null
+                            ? `₹${studentEvidence.scholarshipAmount.toLocaleString('en-IN')} (${studentEvidence.scholarshipFrequency})`
+                            : studentEvidence.scholarshipAvailability}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-foreground-secondary">Stipend ({studentEvidence.stipendProvenance}):</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {studentEvidence.stipendAvailability === 'AVAILABLE' && studentEvidence.stipendAmount !== null
+                            ? `₹${studentEvidence.stipendAmount.toLocaleString('en-IN')} (${studentEvidence.stipendFrequency})`
+                            : studentEvidence.stipendAvailability}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-foreground-secondary">Family Support (External):</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {studentEvidence.familySupportAvailability === 'AVAILABLE' && studentEvidence.familySupportAmount !== null
+                            ? `₹${studentEvidence.familySupportAmount.toLocaleString('en-IN')} (${studentEvidence.familySupportFrequency})`
+                            : studentEvidence.familySupportAvailability}
+                        </span>
+                      </div>
+                      <div className="flex justify-between">
+                        <span className="text-foreground-secondary">Expenses (Edu / Living / Oblig):</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {studentEvidence.educationExpensesMonthly !== null ? `₹${studentEvidence.educationExpensesMonthly}` : 'N/A'} /{' '}
+                          {studentEvidence.livingExpensesMonthly !== null ? `₹${studentEvidence.livingExpensesMonthly}` : 'N/A'} /{' '}
+                          {studentEvidence.existingObligationsMonthly !== null ? `₹${studentEvidence.existingObligationsMonthly}` : 'N/A'}
+                        </span>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )
+            ) : financialSignals.length === 0 ? (
               <p className="text-foreground-muted">
                 Unavailable — no synthetic financial signals or 90-day telemetry recorded yet.
               </p>

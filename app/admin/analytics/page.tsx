@@ -533,6 +533,77 @@ export default function AdminAnalyticsPage() {
         )}
       </div>
 
+      {/* 5B. MULTI-SEGMENT THIN-FILE & EVIDENCE SOURCE ANALYTICS (SYNTHETIC DEMO) */}
+      {portfolio?.segmentBreakdown && (
+        <Card className="p-6 bg-surface border border-border space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-border">
+            <div>
+              <h3 className="text-base font-bold text-foreground">
+                Multi-Segment Thin-File Breakdown (Synthetic Demo Analytics)
+              </h3>
+              <p className="text-xs text-foreground-secondary">
+                Student thin-file pathways and gig-worker cashflow pathways aggregated from local demo state.
+              </p>
+            </div>
+            <Badge variant="outline" className="text-xs font-mono">
+              Synthetic Portfolio
+            </Badge>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+            <div className="p-4 rounded-xl bg-surface-elevated border border-border space-y-1">
+              <span className="text-foreground-secondary block">Student Thin-File Segment</span>
+              <div className="text-lg font-bold font-mono text-foreground">
+                {portfolio.segmentBreakdown.student_applicants} Applicants /{' '}
+                {portfolio.segmentBreakdown.student_applications} Apps
+              </div>
+              <div className="text-foreground-secondary font-mono">
+                Completion: {portfolio.segmentBreakdown.student_completion_rate}% • Insufficient:{' '}
+                {portfolio.segmentBreakdown.student_insufficient_rate}%
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-elevated border border-border space-y-1">
+              <span className="text-foreground-secondary block">Gig-Worker Segment</span>
+              <div className="text-lg font-bold font-mono text-foreground">
+                {portfolio.segmentBreakdown.gig_worker_applicants} Applicants /{' '}
+                {portfolio.segmentBreakdown.gig_worker_applications} Apps
+              </div>
+              <div className="text-foreground-secondary font-mono">
+                Completion: {portfolio.segmentBreakdown.gig_worker_completion_rate}% • Insufficient:{' '}
+                {portfolio.segmentBreakdown.gig_worker_insufficient_rate}%
+              </div>
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-elevated border border-border space-y-1.5">
+              <span className="text-foreground-secondary font-semibold block">Thin-File Status Distribution</span>
+              {portfolio.thinFileDistribution &&
+                Object.entries(portfolio.thinFileDistribution).map(([k, v]) => (
+                  <div key={k} className="flex justify-between font-mono">
+                    <span className="text-foreground-secondary truncate pr-2">{k.replace(/_/g, ' ')}</span>
+                    <span className="font-semibold text-foreground">{v}</span>
+                  </div>
+                ))}
+            </div>
+
+            <div className="p-4 rounded-xl bg-surface-elevated border border-border space-y-1.5">
+              <span className="text-foreground-secondary font-semibold block">Evidence Provenance Counts</span>
+              {portfolio.evidenceSourceDistribution &&
+              Object.keys(portfolio.evidenceSourceDistribution).length > 0 ? (
+                Object.entries(portfolio.evidenceSourceDistribution).map(([k, v]) => (
+                  <div key={k} className="flex justify-between font-mono">
+                    <span className="text-foreground-secondary truncate pr-2">{k.replace(/_/g, ' ')}</span>
+                    <span className="font-semibold text-foreground">{v}</span>
+                  </div>
+                ))
+              ) : (
+                <span className="text-foreground-muted">No evidence records in filter range</span>
+              )}
+            </div>
+          </div>
+        </Card>
+      )}
+
       {/* 6. STATUTORY GOVERNANCE FOOTNOTE */}
       <div className="p-4 rounded-2xl bg-surface-highlight/30 border border-border text-xs text-foreground-secondary flex items-start gap-3">
         <Info className="size-4 text-foreground-secondary shrink-0 mt-0.5" />

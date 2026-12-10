@@ -2,7 +2,15 @@
 // Centralized domain and persistence schema for the local browser demo store.
 // Reuses canonical types from @/types and @/lib/api/types without duplication.
 
-import type { UserRole } from '@/types';
+import type {
+  ApplicantSegment,
+  SegmentAssessmentStatus,
+  StudentFinancialEvidence,
+  StudentProfileDetails,
+  ThinFileDeclaration,
+  ThinFileStatus,
+  UserRole,
+} from '@/types';
 import type {
   BackendApplicantProfileResponse,
   BackendApplicationResponse,
@@ -18,13 +26,14 @@ import type {
 } from '@/lib/api/types';
 
 export const DEMO_STORAGE_KEY = 'credora_demo_state_v1' as const;
-export const DEMO_SCHEMA_VERSION = 1 as const;
+export const DEMO_SCHEMA_VERSION = 2 as const;
 
 export interface DemoUserRecord {
   id: string;
   email: string;
   name: string;
   role: UserRole;
+  applicantSegment?: ApplicantSegment;
   city: string;
   /** Non-secret deterministic demo passphrase verifier; plaintext passwords are never persisted. */
   passphraseVerifier: string;
@@ -111,6 +120,10 @@ export interface DemoAssessmentRecord extends BackendCreditAssessmentResponse {
   scoringMethod: 'ILLUSTRATIVE_SEED' | 'RULE_BASED_DEMO';
   disclaimer: string;
   isDemo: true;
+  applicantSegment?: ApplicantSegment;
+  thinFileStatus?: ThinFileStatus;
+  segmentAssessmentStatus?: SegmentAssessmentStatus;
+  evidenceCoveragePct?: number | null;
   eligibilityStatus?: AssessmentEligibilityStatus;
   inputFingerprint?: string;
   metricsSnapshot?: DemoFinancialMetricsSnapshot;
@@ -135,6 +148,9 @@ export interface CredoraDemoState {
   users: DemoUserRecord[];
   activeSessionUserId: string | null;
   applicantProfiles: BackendApplicantProfileResponse[];
+  studentProfiles: Record<string, StudentProfileDetails>;
+  studentEvidenceRecords: StudentFinancialEvidence[];
+  thinFileDeclarations: Record<string, ThinFileDeclaration>;
   applications: BackendApplicationResponse[];
   consents: DemoConsentRecord[];
   consentPreferences: Record<string, BackendConsentPreferences>;
