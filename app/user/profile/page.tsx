@@ -314,7 +314,7 @@ export default function UserProfilePage() {
       const updated = await api.updateApplicantProfile(profile.id, payload);
       setProfile(updated);
       setIsEditingProfile(false);
-      setProfileSuccess('Applicant profile updated successfully and persisted to PostgreSQL.');
+      setProfileSuccess('Applicant profile updated successfully and saved to local CREDORA demo store.');
       setTimeout(() => setProfileSuccess(null), 4000);
     } catch (err: unknown) {
       const msg =

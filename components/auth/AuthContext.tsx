@@ -1,15 +1,13 @@
 'use client';
 
 /**
- * CREDORA Authentication Context
- * Connects frontend sessions to FastAPI JWT backend (/api/v1/auth/login, /api/v1/auth/me, /api/v1/users).
+ * CREDORA Local Demonstration Authentication Context
+ * Connects frontend sessions to the local persistent demo store (lib/demo/auth.ts).
  *
- * Security Architecture & Tradeoffs:
- * - JWT Access Token is persisted in localStorage under 'credora_auth_token'.
- *   Tradeoff: Storing tokens in localStorage is susceptible to XSS if third-party scripts execute in the browser.
- *   In production, httpOnly SameSite cookies via an API proxy are recommended.
- * - Sensitive credentials (passwords) are NEVER persisted in localStorage or session storage.
- * - User identity and RBAC role ('APPLICANT' | 'REVIEWER' | 'ADMIN') are verified by FastAPI on every session initialization.
+ * Demonstration Notice:
+ * - This is a browser-local demonstration authentication mechanism, NOT production security.
+ * - No plaintext passwords or real secrets are stored in localStorage.
+ * - Demo session identifiers are stored in localStorage under 'credora_auth_token'.
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
@@ -383,8 +381,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        // Register user via backend API: POST /api/v1/users
+        // Register user via local demo auth adapter
         await api.register({
+          name: cleanName,
           email: cleanEmail,
           password: cleanPassword,
           role: 'APPLICANT',
@@ -440,7 +439,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(() => {
-    api.clearToken();
+    api.logout();
     setUser(null);
     if (typeof window !== 'undefined') {
       localStorage.removeItem(AUTH_TOKEN_KEY);

@@ -26,6 +26,7 @@ import { CreditScoreCard } from '@/components/shared/CreditScoreCard';
 import { AIInsightCard } from '@/components/shared/AIInsightCard';
 import { FeatureContributionCard } from '@/components/shared/FeatureContributionCard';
 import { CashflowVolatilityChart, type CashflowDataPoint } from '@/components/shared/CashflowVolatilityChart';
+import { useAuth } from '@/components/auth/AuthContext';
 import {
   api,
   adaptAssessment,
@@ -41,6 +42,7 @@ interface ResultPageProps {
 export default function CreditAssessmentResultPage({ params }: ResultPageProps) {
   const { id } = use(params);
   const router = useRouter();
+  const { user, isLoading: authLoading } = useAuth();
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -54,52 +56,41 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
   }, [id, router]);
 
   const fetchAssessment = useCallback(async () => {
-    if (id === 'demo') return;
+    if (id === 'demo' || !user) return;
     setIsLoading(true);
     setError(null);
 
     try {
+      // 0. Enforce applicant data isolation
+      const myProfile = await api.getApplicantByUserId(user.id).catch(() => null);
+
       let rawAssessment: BackendCreditAssessmentResponse | null = null;
 
-      // 1. Primary: Fetch durable persisted assessment from backend API
+      // 1. Primary: Fetch persisted assessment from local demo store
       try {
         rawAssessment = await api.getLatestAssessmentByApplication(id);
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 404) {
-          // Try querying directly by assessment UUID
           try {
             rawAssessment = await api.getAssessmentById(id);
           } catch {
             rawAssessment = null;
           }
         } else {
-          // If network error, attempt fallback to navigation session cache if available
-          if (typeof window !== 'undefined' && window.sessionStorage) {
-            try {
-              const cached = window.sessionStorage.getItem(`credora_assessment_${id}`);
-              if (cached) {
-                rawAssessment = JSON.parse(cached);
-              }
-            } catch {}
-          }
-          if (!rawAssessment) {
-            throw err;
-          }
+          throw err;
         }
-      }
-
-      // 2. Non-authoritative fallback to session cache only if not retrieved from API
-      if (!rawAssessment && typeof window !== 'undefined' && window.sessionStorage) {
-        try {
-          const cached = window.sessionStorage.getItem(`credora_assessment_${id}`);
-          if (cached) {
-            rawAssessment = JSON.parse(cached);
-          }
-        } catch {}
       }
 
       if (!rawAssessment) {
         setError('Assessment record not found');
+        return;
+      }
+
+      const appId = rawAssessment.application_id || id;
+      const appRecord = await api.getApplicationById(appId).catch(() => null);
+      if (!myProfile || !appRecord || appRecord.applicant_profile_id !== myProfile.id) {
+        setAssessment(null);
+        setError('You do not have permission to view this assessment.');
         return;
       }
 
@@ -132,11 +123,15 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
     } finally {
       setIsLoading(false);
     }
-  }, [id]);
+  }, [id, user]);
 
   useEffect(() => {
-    fetchAssessment();
-  }, [fetchAssessment]);
+    if (!authLoading && user) {
+      fetchAssessment();
+    } else if (!authLoading && !user) {
+      setIsLoading(false);
+    }
+  }, [authLoading, user, fetchAssessment]);
 
   if (isLoading) {
     return (

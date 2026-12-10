@@ -11,6 +11,7 @@ import type {
   AuditLogEntry,
 } from '@/types';
 
+import { CredoraDemoClient } from '@/lib/demo/demoClient';
 import { ApiError, type ApiErrorCode } from './errors';
 import type {
   BackendApplicantProfile,
@@ -701,9 +702,9 @@ export class CredoraApiClient {
   }
 }
 
-// Singleton instance & factory
-export const api: CredoraApiClient = new CredoraApiClient();
+// Singleton instance & factory backed by the local CREDORA Demo Client
+export const api: CredoraDemoClient = new CredoraDemoClient();
 
-export function createApiClient(config?: ApiClientConfig): CredoraApiClient {
-  return new CredoraApiClient(config);
+export function createApiClient(): CredoraDemoClient {
+  return new CredoraDemoClient();
 }

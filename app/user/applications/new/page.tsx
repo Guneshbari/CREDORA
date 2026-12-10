@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -42,6 +42,7 @@ export default function NewApplicationPage() {
   const { user } = useAuth();
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const inFlightRef = useRef(false);
   const [submissionPhase, setSubmissionPhase] = useState('');
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [createdApp, setCreatedApp] = useState<BackendApplication | null>(null);
@@ -157,6 +158,7 @@ export default function NewApplicationPage() {
   };
 
   const handleSubmit = async () => {
+    if (inFlightRef.current) return;
     const result = ApplicationFormSchema.safeParse(formData);
     if (!result.success) {
       const fieldErrors: Record<string, string> = {};
@@ -174,6 +176,7 @@ export default function NewApplicationPage() {
       return;
     }
 
+    inFlightRef.current = true;
     setIsSubmitting(true);
     setSubmissionError(null);
 
@@ -333,6 +336,7 @@ export default function NewApplicationPage() {
       // Successfully finished! Route to results dossier
       router.push(`/user/results/${activeApp.id}`);
     } catch (err: unknown) {
+      inFlightRef.current = false;
       setIsSubmitting(false);
       const msg =
         err instanceof ApiError

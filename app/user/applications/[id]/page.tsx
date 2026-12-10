@@ -30,6 +30,7 @@ import { PageTransition } from '@/components/motion/PageTransition';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { RiskBadge } from '@/components/shared/RiskBadge';
 import { formatCurrency } from '@/lib/utils';
+import { useAuth } from '@/components/auth/AuthContext';
 import {
   api,
   adaptApplication,
@@ -55,6 +56,7 @@ interface TimelineStage {
 
 export default function ApplicationDetailPage({ params }: ApplicationDetailPageProps) {
   const { id } = use(params);
+  const { user, isLoading: authLoading } = useAuth();
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,12 +73,26 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
   const [termsSuccess, setTermsSuccess] = useState<string | null>(null);
 
   const fetchApplicationDetails = useCallback(async () => {
+    if (!user) return;
     setIsLoading(true);
     setError(null);
 
     try {
+      // 0. Enforce applicant data isolation
+      let myProfile: BackendApplicantProfile | null = null;
+      try {
+        myProfile = await api.getApplicantByUserId(user.id);
+      } catch {
+        myProfile = null;
+      }
+
       // 1. Fetch Application Record
       const rawApp = await api.getApplicationById(id);
+      if (!myProfile || rawApp.applicant_profile_id !== myProfile.id) {
+        setApplication(null);
+        setError('You do not have permission to view this application.');
+        return;
+      }
       setRawAppRecord(rawApp);
 
       // 2. Fetch Associated Applicant Profile
@@ -121,7 +137,7 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
     } finally {
       setIsLoading(false);
     }
-  }, [id]);
+  }, [id, user]);
 
   const handleStartEditTerms = () => {
     if (!rawAppRecord && !application) return;
@@ -191,8 +207,12 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
   };
 
   useEffect(() => {
-    fetchApplicationDetails();
-  }, [fetchApplicationDetails]);
+    if (!authLoading && user) {
+      fetchApplicationDetails();
+    } else if (!authLoading && !user) {
+      setIsLoading(false);
+    }
+  }, [authLoading, user, fetchApplicationDetails]);
 
   // Derive timeline stages based on application status
   const getTimelineStages = (status: ApplicationStatus, app: CreditApplication): TimelineStage[] => {

@@ -56,7 +56,7 @@ export function setActiveSessionUser(userId: string | null): CredoraDemoState {
 export function registerDemoUser(input: {
   name: string;
   email: string;
-  demoPassword: string;
+  passphraseVerifier: string;
   city?: string;
 }): DemoUserRecord {
   const cleanEmail = input.email.trim().toLowerCase();
@@ -75,7 +75,7 @@ export function registerDemoUser(input: {
       name: input.name.trim(),
       role: 'APPLICANT',
       city: input.city?.trim() || 'Bengaluru, Karnataka',
-      demoPassword: input.demoPassword,
+      passphraseVerifier: input.passphraseVerifier,
       isActive: true,
       isDemo: true,
       createdAt: nowIso,

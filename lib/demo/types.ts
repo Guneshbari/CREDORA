@@ -26,8 +26,8 @@ export interface DemoUserRecord {
   name: string;
   role: UserRole;
   city: string;
-  /** Demo-only credential for local login simulation; never persisted in audit logs. */
-  demoPassword: string;
+  /** Non-secret deterministic demo passphrase verifier; plaintext passwords are never persisted. */
+  passphraseVerifier: string;
   isActive: boolean;
   isDemo: true;
   createdAt: string;
