@@ -12,7 +12,7 @@ import type {
 } from '@/types';
 
 import { CredoraDemoClient } from '@/lib/demo/demoClient';
-import { ApiError, type ApiErrorCode } from './errors';
+import { ApiError } from './errors';
 import type {
   BackendApplicantProfile,
   BackendApplicantProfileCreate,
@@ -27,7 +27,6 @@ import type {
   BackendConsentCreate,
   BackendConsentPreferences,
   BackendConsentPreferencesUpdate,
-  BackendConsentPreferenceItem,
   BackendUnderwriterReview,
   BackendUnderwriterReviewCreate,
   BackendModelVersion,

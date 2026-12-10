@@ -13,8 +13,6 @@ import {
   UserCheck,
   Printer,
   ChevronRight,
-  Info,
-  Layers,
   AlertCircle,
   RefreshCw,
   Edit3,
@@ -23,7 +21,6 @@ import {
   Loader2,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageTransition } from '@/components/motion/PageTransition';
@@ -207,11 +204,18 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
   };
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchApplicationDetails();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (!authLoading && user) {
+        void fetchApplicationDetails();
+      } else if (!authLoading && !user) {
+        setIsLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [authLoading, user, fetchApplicationDetails]);
 
   // Derive timeline stages based on application status

@@ -104,11 +104,18 @@ export default function UserApplicationsPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchApplications();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (!authLoading && user) {
+        void fetchApplications();
+      } else if (!authLoading && !user) {
+        setIsLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [authLoading, user, fetchApplications]);
 
   const filteredApplications = applications.filter((app) => {

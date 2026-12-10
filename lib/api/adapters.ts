@@ -20,7 +20,6 @@ import type {
   BackendRiskLevel,
   BackendApplicationStatus,
   BackendReviewOutcomeType,
-  BackendUserRole,
   BackendApplicationResponse,
   BackendCreditAssessmentResponse,
   BackendReviewOutcomeResponse,
@@ -169,11 +168,12 @@ export function adaptApplication(
 ): CreditApplication {
   const applicantName = profile?.full_name || 'Applicant';
   const phone = profile?.phone_number || '';
-  const employmentType =
-    (profile?.work_type as any) === 'INFORMAL_VENDOR' ||
-    (profile?.work_type as any) === 'FREELANCER' ||
-    (profile?.work_type as any) === 'DAILY_WAGE'
-      ? (profile?.work_type as any)
+  const rawWorkType = profile?.work_type;
+  const employmentType: CreditApplication['employmentType'] =
+    rawWorkType === 'INFORMAL_VENDOR' ||
+    rawWorkType === 'FREELANCER' ||
+    rawWorkType === 'DAILY_WAGE'
+      ? rawWorkType
       : 'GIG_WORKER';
 
   return {
@@ -329,17 +329,31 @@ export function adaptAssessment(
   const keyPositiveFactors: FactorSummary[] = [];
   const keyAttentionFactors: FactorSummary[] = [];
 
-  const rawProtective = Array.isArray(explanation.key_protective_factors)
+  interface RawExplanationFactor {
+    factor_name?: string;
+    factorName?: string;
+    title?: string;
+    borrower_explanation?: string;
+    description?: string;
+    underwriting_context?: string;
+    technical_feature?: string;
+    technicalFeature?: string;
+    impact_direction?: string;
+    impactDirection?: string;
+    attribution_value?: number;
+  }
+
+  const rawProtective: Array<RawExplanationFactor | string> = Array.isArray(explanation.key_protective_factors)
     ? explanation.key_protective_factors
     : [];
-  const rawRisk = Array.isArray(explanation.key_risk_factors)
+  const rawRisk: Array<RawExplanationFactor | string> = Array.isArray(explanation.key_risk_factors)
     ? explanation.key_risk_factors
     : [];
 
   if (rawProtective.length > 0 || rawRisk.length > 0) {
     // 1. Authoritative: Use TreeSHAP explanation factors
-    rawProtective.forEach((factor: any, idx: number) => {
-      const isObj = factor && typeof factor === 'object';
+    rawProtective.forEach((factor, idx: number) => {
+      const isObj = factor !== null && typeof factor === 'object';
       const title = isObj
         ? (factor.factor_name || factor.title || factor.factorName || `Protective Factor ${idx + 1}`)
         : (typeof factor === 'string' && factor.includes(': ') ? factor.split(': ')[0] : String(factor));
@@ -365,8 +379,8 @@ export function adaptAssessment(
       });
     });
 
-    rawRisk.forEach((factor: any, idx: number) => {
-      const isObj = factor && typeof factor === 'object';
+    rawRisk.forEach((factor, idx: number) => {
+      const isObj = factor !== null && typeof factor === 'object';
       const title = isObj
         ? (factor.factor_name || factor.title || factor.factorName || `Risk Factor ${idx + 1}`)
         : (typeof factor === 'string' && factor.includes(': ') ? factor.split(': ')[0] : String(factor));
@@ -452,7 +466,7 @@ export function adaptAssessment(
     });
   } else if (Array.isArray(explanation.shap_values) && explanation.shap_values.length > 0) {
     // 3. Fallback: Categorize based on shap_values directional attributions
-    explanation.shap_values.forEach((item: any, idx: number) => {
+    explanation.shap_values.forEach((item: Record<string, unknown>, idx: number) => {
       if (!item || typeof item !== 'object') return;
       const val = Number(item.contributionValue ?? item.value ?? item.attribution_value ?? 0);
       const impactDir = String(item.impact_direction || item.impactDirection || '').toLowerCase();
@@ -471,9 +485,9 @@ export function adaptAssessment(
         isProtective = val < 0;
       }
 
-      const title = item.displayName || item.name || item.feature || `Factor ${idx + 1}`;
-      const description = item.explanation || item.explanationText || title;
-      const techFeature = item.feature || item.featureName;
+      const title = String(item.displayName || item.name || item.feature || `Factor ${idx + 1}`);
+      const description = String(item.explanation || item.explanationText || title);
+      const techFeature = typeof item.feature === 'string' ? item.feature : typeof item.featureName === 'string' ? item.featureName : undefined;
       const factorItem: FactorSummary = {
         id: `shap-factor-${idx + 1}`,
         title,
@@ -483,7 +497,7 @@ export function adaptAssessment(
         technicalFeature: techFeature,
         impactDirection: isProtective ? 'associated with lower predicted risk' : 'associated with higher predicted risk',
         attributionValue: val,
-        factorName: item.displayName || item.name,
+        factorName: typeof item.displayName === 'string' ? item.displayName : typeof item.name === 'string' ? item.name : undefined,
       };
 
       if (isProtective) {
@@ -494,9 +508,25 @@ export function adaptAssessment(
     });
   }
 
+  interface RawVolatilityProfile {
+    income_volatility_index?: number | string | null;
+    repayment_history_rate?: number | string | null;
+    recovery_rate_after_low_income?: number | string | null;
+    recoveryRateAfterLowIncome?: number | string | null;
+    low_income_periods_encountered?: number | string | null;
+    lowIncomePeriodsEncountered?: number | string | null;
+    successful_recovery_cycles?: number | string | null;
+    successfulRecoveryCycles?: number | string | null;
+    income_frequency?: VolatilityProfile['incomeFrequency'];
+    income_trend?: VolatilityProfile['incomeTrend'];
+    average_weekly_inflow?: number;
+  }
+
   // Extract or synthesize VolatilityProfile safely from available metrics
-  const backendVolProfile =
-    backendAssessment.volatility_profile || explanation.volatility_profile || {};
+  const backendVolProfile: RawVolatilityProfile =
+    (backendAssessment.volatility_profile as RawVolatilityProfile | null | undefined) ||
+    (explanation.volatility_profile as RawVolatilityProfile | null | undefined) ||
+    {};
 
   const stability =
     backendAssessment.income_stability != null ? Number(backendAssessment.income_stability) : 0.85;

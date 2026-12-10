@@ -6,7 +6,6 @@ import {
   History,
   ShieldCheck,
   Search,
-  SlidersHorizontal,
   RefreshCw,
   FileDown,
   ChevronLeft,
@@ -116,8 +115,9 @@ export default function AdminAuditLogsPage() {
         setHasMore(false);
         setLogs(results || []);
       }
-    } catch (err: any) {
-      setError(err?.userMessage || err?.message || 'Failed to retrieve audit logs from backend.');
+    } catch (err: unknown) {
+      const errObj = err as { userMessage?: string; message?: string };
+      setError(errObj?.userMessage || errObj?.message || 'Failed to retrieve audit logs from backend.');
       setLogs([]);
       setHasMore(false);
     } finally {
@@ -126,7 +126,13 @@ export default function AdminAuditLogsPage() {
   }, [page, actionFilter, entityFilter, applicationIdInput, userIdInput]);
 
   useEffect(() => {
-    fetchAuditLogs();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchAuditLogs();
+    });
+    return () => {
+      active = false;
+    };
   }, [fetchAuditLogs]);
 
   const handleResetFilters = () => {

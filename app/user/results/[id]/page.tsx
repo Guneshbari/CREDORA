@@ -5,15 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles,
-  ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   ArrowLeft,
   Share2,
   Printer,
   TrendingUp,
-  AlertCircle,
   RefreshCw,
   FileQuestion,
   Info,
@@ -106,11 +103,13 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
           const ts = latestSig.telemetry_series;
           if (ts && Array.isArray(ts.weekly_payouts) && ts.weekly_payouts.length > 0) {
             const weeklyObligation = Math.round(Number(latestSig.existing_obligation || 0) / 4);
-            const pts: CashflowDataPoint[] = ts.weekly_payouts.map((p: any, idx: number) => ({
-              week: `W${p.cycle_index || idx + 1}`,
-              inflow: Number(p.net_amount || 0),
-              obligations: weeklyObligation,
-            }));
+            const pts: CashflowDataPoint[] = ts.weekly_payouts.map(
+              (p: { cycle_index?: number; net_amount?: number }, idx: number) => ({
+                week: `W${p.cycle_index || idx + 1}`,
+                inflow: Number(p.net_amount || 0),
+                obligations: weeklyObligation,
+              })
+            );
             setCashflowSeries(pts);
           }
         }
@@ -126,11 +125,18 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
   }, [id, user]);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchAssessment();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (!authLoading && user) {
+        void fetchAssessment();
+      } else if (!authLoading && !user) {
+        setIsLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [authLoading, user, fetchAssessment]);
 
   if (isLoading) {

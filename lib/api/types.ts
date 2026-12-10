@@ -169,8 +169,8 @@ export interface BackendCreditAssessmentResponse {
   model_name?: string | null;
   model_version?: string | null;
   key_factors?: string[];
-  explanation?: Record<string, any>;
-  volatility_profile?: Record<string, any> | null;
+  explanation?: Record<string, unknown>;
+  volatility_profile?: Record<string, unknown> | null;
   assessed_at: string;
   created_at: string;
 }
@@ -189,8 +189,8 @@ export interface BackendFinancialSignalCreate {
   existing_obligation?: number | string;
   platform_rating?: number | string;
   repayment_reliability?: number | string;
-  signal_metadata?: Record<string, any>;
-  telemetry_series?: Record<string, any>;
+  signal_metadata?: Record<string, unknown>;
+  telemetry_series?: Record<string, unknown>;
   measurement_period_start?: string;
   measurement_period_end?: string;
   application_id?: string;
@@ -203,7 +203,7 @@ export interface BackendFinancialSignalCreate {
   total_monthly_turnover?: number | string;
   operating_expenses_ratio?: number | string;
   digital_payment_acceptance_ratio?: number | string;
-  raw_signal_metadata?: Record<string, any>;
+  raw_signal_metadata?: Record<string, unknown>;
 }
 
 export interface BackendFinancialSignalResponse {
@@ -221,8 +221,8 @@ export interface BackendFinancialSignalResponse {
   existing_obligation?: number | string | null;
   platform_rating?: number | string | null;
   repayment_reliability?: number | string | null;
-  signal_metadata?: Record<string, any>;
-  telemetry_series?: Record<string, any> | null;
+  signal_metadata?: Record<string, unknown>;
+  telemetry_series?: Record<string, unknown> | null;
   measurement_period_start?: string | null;
   measurement_period_end?: string | null;
   created_at: string;
@@ -234,7 +234,7 @@ export interface BackendFinancialSignalResponse {
   total_monthly_turnover?: number | string | null;
   operating_expenses_ratio?: number | string | null;
   digital_payment_acceptance_ratio?: number | string | null;
-  raw_signal_metadata?: Record<string, any>;
+  raw_signal_metadata?: Record<string, unknown>;
   recorded_at?: string;
 }
 
@@ -379,7 +379,7 @@ export interface BackendAuditLogResponse {
   application_id?: string | null;
   actor_role?: string | null;
   outcome?: string | null;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
 }
 
 // Convenience Type Aliases
@@ -460,7 +460,7 @@ export interface BackendOperationalAlertResponse {
   status: BackendOperationalAlertStatus;
   application_id?: string | null;
   assessment_id?: string | null;
-  alert_metadata?: Record<string, any> | null;
+  alert_metadata?: Record<string, unknown> | null;
   created_at: string;
   resolved_at?: string | null;
 }

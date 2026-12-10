@@ -250,7 +250,7 @@ export interface OperationalAlert {
   status: OperationalAlertStatus | string;
   applicationId?: string | null;
   assessmentId?: string | null;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
   resolvedAt?: string | null;
 }
@@ -266,6 +266,6 @@ export interface AuditLogEntry {
   entityId?: string | null;
   actorRole?: string | null;
   outcome?: string | null;
-  metadata?: Record<string, any> | null;
+  metadata?: Record<string, unknown> | null;
   createdAt: string;
 }

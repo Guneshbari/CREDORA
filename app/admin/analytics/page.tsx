@@ -10,7 +10,6 @@ import {
   Info,
   Clock,
   Sparkles,
-  AlertTriangle,
   Loader2,
   RotateCcw,
 } from 'lucide-react';
@@ -62,9 +61,10 @@ export default function AdminAnalyticsPage() {
       setPortfolio(data);
       setAppliedStartDate(params?.start_date || '');
       setAppliedEndDate(params?.end_date || '');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Analytics page fetch error:', err);
-      const msg = err?.detail || err?.userMessage || err?.message || 'Failed to load portfolio analytics from backend.';
+      const errObj = err as { detail?: unknown; userMessage?: unknown; message?: unknown };
+      const msg = errObj?.detail || errObj?.userMessage || errObj?.message || 'Failed to load portfolio analytics from backend.';
       setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
     } finally {
       setIsLoading(false);
@@ -72,7 +72,13 @@ export default function AdminAnalyticsPage() {
   };
 
   useEffect(() => {
-    fetchAnalytics();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchAnalytics();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   const handleApply = (overrideStart?: string, overrideEnd?: string) => {
@@ -153,20 +159,6 @@ export default function AdminAnalyticsPage() {
         moderate: '#334155',
         higher: '#64748B',
         review: '#94A3B8',
-      };
-
-  const lineColors = isDark
-    ? {
-        food: '#FFFFFF',
-        home: '#D4D4D8',
-        ride: '#A1A1AA',
-        bench: '#52525B',
-      }
-    : {
-        food: '#0F172A',
-        home: '#472393',
-        ride: '#9B7DE3',
-        bench: '#94A3B8',
       };
 
   return (

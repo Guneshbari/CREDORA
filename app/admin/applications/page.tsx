@@ -22,6 +22,13 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { RiskBadge } from '@/components/shared/RiskBadge';
 import { api, adaptApplication, adaptAssessment } from '@/lib/api';
 import { formatCurrency } from '@/lib/utils';
+import type { CreditApplication } from '@/types';
+
+type AdminQueueApplication = CreditApplication & {
+  sectorTag: string;
+  triggerReason: string;
+  submissionDate: string;
+};
 
 export default function AdminApplicationsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,7 +36,7 @@ export default function AdminApplicationsPage() {
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
   const [employmentFilter, setEmploymentFilter] = useState<string>('ALL');
 
-  const [allApps, setAllApps] = useState<any[]>([]);
+  const [allApps, setAllApps] = useState<AdminQueueApplication[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -73,8 +80,9 @@ export default function AdminApplicationsPage() {
       } else {
         setAllApps([]);
       }
-    } catch (err: any) {
-      setError(err?.userMessage || err?.message || 'Failed to retrieve applications from server.');
+    } catch (err: unknown) {
+      const errObj = err as { userMessage?: string; message?: string };
+      setError(errObj?.userMessage || errObj?.message || 'Failed to retrieve applications from server.');
       setAllApps([]);
     } finally {
       setIsLoading(false);
@@ -82,7 +90,13 @@ export default function AdminApplicationsPage() {
   };
 
   useEffect(() => {
-    fetchApps();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchApps();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
   // Multi-criteria filter

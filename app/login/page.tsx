@@ -9,12 +9,8 @@ import {
   User,
   Lock,
   Mail,
-  ArrowRight,
   Sun,
   Moon,
-  Info,
-  CheckCircle2,
-  AlertCircle,
   KeyRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -85,9 +81,11 @@ function LoginFormContent() {
   useEffect(() => {
     const roleParam = searchParams.get('role');
     if (roleParam === 'reviewer' || roleParam === 'applicant') {
-      setActiveRole(roleParam);
-      setError(null);
-      setAuthStatus('idle');
+      Promise.resolve().then(() => {
+        setActiveRole(roleParam);
+        setError(null);
+        setAuthStatus('idle');
+      });
     }
   }, [searchParams]);
 

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   Sparkles,
   FileCheck,
@@ -125,15 +125,15 @@ export default function AdminModelInsightsPage() {
       await api.activateModelVersion(id);
       setActionMessage('Demo rubric version activated in local CREDORA demo registry.');
       await fetchModelData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to activate model version:', err);
-      setActionMessage(err?.message || 'Failed to activate model version.');
+      setActionMessage(err instanceof Error ? err.message : 'Failed to activate model version.');
     } finally {
       setIsActivatingId(null);
     }
   };
 
-  const fetchFairnessAuditForField = async (modelId: string, subgroupField: string) => {
+  const fetchFairnessAuditForField = useCallback(async (modelId: string, subgroupField: string) => {
     setFairnessLoading(true);
     setFairnessError(null);
     try {
@@ -142,21 +142,21 @@ export default function AdminModelInsightsPage() {
         threshold: 0.5,
       });
       setFairnessResults((prev) => ({ ...prev, [subgroupField]: result }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to run fairness audit:', err);
-      setFairnessError(err?.message || 'Fairness audit execution failed.');
+      setFairnessError(err instanceof Error ? err.message : 'Fairness audit execution failed.');
     } finally {
       setFairnessLoading(false);
     }
-  };
+  }, []);
 
   const handleRunFairnessAudit = () => {
     if (!activeModel) return;
     fetchFairnessAuditForField(activeModel.id, activeCategory.subgroupField);
   };
 
-  // P2-10: Compute real global SHAP feature importance from backend
-  const handleComputeGlobalSHAP = async (modelId?: string) => {
+  // P2-10: Compute global factor importance
+  const handleComputeGlobalSHAP = useCallback(async (modelId?: string) => {
     const targetId = modelId || activeModel?.id;
     if (!targetId) return;
     setIsComputingShap(true);
@@ -164,32 +164,46 @@ export default function AdminModelInsightsPage() {
     try {
       const result = await api.getGlobalSHAP(targetId);
       setGlobalSHAP(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to compute global SHAP:', err);
-      setShapError(err?.message || 'Global SHAP computation failed. Ensure the offline evaluation dataset and model artifacts are available.');
+      setShapError(
+        err instanceof Error
+          ? err.message
+          : 'Global SHAP computation failed. Ensure the offline evaluation dataset and model artifacts are available.'
+      );
     } finally {
       setIsComputingShap(false);
     }
-  };
+  }, [activeModel?.id]);
 
   useEffect(() => {
-    fetchModelData();
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void fetchModelData();
+    });
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // Automatically trigger backend fairness audit when active model or category changes
+  // Automatically trigger fairness audit when active model or category changes
   useEffect(() => {
     if (!activeModel?.id) return;
     if (!fairnessResults[activeCategory.subgroupField]) {
-      fetchFairnessAuditForField(activeModel.id, activeCategory.subgroupField);
+      Promise.resolve().then(() => {
+        void fetchFairnessAuditForField(activeModel.id, activeCategory.subgroupField);
+      });
     }
-  }, [activeModel?.id, activeCategory.subgroupField]);
+  }, [activeModel?.id, activeCategory.subgroupField, fairnessResults, fetchFairnessAuditForField]);
 
   // Automatically load global SHAP on active model identification
   useEffect(() => {
     if (activeModel?.id && !globalSHAP && !isComputingShap) {
-      handleComputeGlobalSHAP(activeModel.id);
+      Promise.resolve().then(() => {
+        void handleComputeGlobalSHAP(activeModel.id);
+      });
     }
-  }, [activeModel?.id]);
+  }, [activeModel?.id, globalSHAP, isComputingShap, handleComputeGlobalSHAP]);
 
   const handleDownloadModelCard = () => {
     const cardData = {
@@ -864,7 +878,7 @@ export default function AdminModelInsightsPage() {
               <div className="p-3 rounded-xl bg-surface-highlight/20 border border-border text-xs text-foreground-secondary flex items-start gap-2">
                 <Info className="size-3.5 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-foreground">Mean |SHAP|</strong> is the primary importance measure — the average magnitude of each feature's contribution across the evaluation population.
+                  <strong className="text-foreground">Mean |SHAP|</strong> is the primary importance measure — the average magnitude of each feature&apos;s contribution across the evaluation population.
                   <strong className="text-foreground"> Mean SHAP</strong> (signed) indicates whether the average contribution increases (positive) or decreases (negative) default risk.
                   These are <em>global/model-level</em> aggregations; individual assessment explanations are shown separately in each application dossier.
                 </span>

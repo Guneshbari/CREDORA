@@ -117,7 +117,7 @@ export default function UserDashboardPage() {
         try {
           const rawAssessment = await api.getLatestAssessmentByApplication(latestApp.id);
           assessmentResult = adaptAssessment(rawAssessment, adaptedProf.fullName);
-        } catch (err: unknown) {
+        } catch {
           // If no assessment has been generated yet for this application, continue gracefully
           assessmentResult = null;
         }
@@ -138,11 +138,18 @@ export default function UserDashboardPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchDashboardData();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
-    }
+    let active = true;
+    Promise.resolve().then(() => {
+      if (!active) return;
+      if (!authLoading && user) {
+        void fetchDashboardData();
+      } else if (!authLoading && !user) {
+        setIsLoading(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
   }, [authLoading, user, fetchDashboardData]);
 
   // Loading State

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef, useEffect, useMemo } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import { Sparkles, Bell, User, ShieldCheck, Sun, Moon, LogOut } from 'lucide-react';
@@ -80,16 +80,17 @@ export function Header() {
   const { user, role, logout } = useAuth();
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [readNotificationIds, setReadNotificationIds] = useState<Set<string>>(() => new Set());
   const notifRef = useRef<HTMLDivElement>(null);
 
   const userRole = (user?.role || role)?.toUpperCase();
   const isApplicant = userRole === 'APPLICANT';
   const isReviewer = userRole === 'REVIEWER';
 
-  useEffect(() => {
-    setNotifications(isReviewer ? REVIEWER_NOTIFICATIONS : APPLICANT_NOTIFICATIONS);
-  }, [isReviewer]);
+  const notifications = useMemo<NotificationItem[]>(() => {
+    const base = isReviewer ? REVIEWER_NOTIFICATIONS : APPLICANT_NOTIFICATIONS;
+    return base.map((n) => (readNotificationIds.has(n.id) ? { ...n, unread: false } : n));
+  }, [isReviewer, readNotificationIds]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -118,13 +119,11 @@ export function Header() {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    setReadNotificationIds(new Set(notifications.map((n) => n.id)));
   };
 
   const handleNotificationClick = (item: NotificationItem) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
-    );
+    setReadNotificationIds((prev) => new Set(prev).add(item.id));
     setNotificationsOpen(false);
     if (item.link) {
       router.push(item.link);

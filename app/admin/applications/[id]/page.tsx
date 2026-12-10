@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useState, useEffect } from 'react';
+import React, { use, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -49,10 +49,15 @@ import {
 import { formatCurrency } from '@/lib/utils';
 import type {
   ReviewActionType,
-  UnderwriterReviewOutcome,
+  CreditApplication,
   RiskLevel,
   FactorSummary,
 } from '@/types';
+
+type AdminDossierApplication = CreditApplication & {
+  triggerReason: string;
+  sectorTag: string;
+};
 
 interface AdminApplicationDetailPageProps {
   params: Promise<{ id: string }>;
@@ -64,7 +69,7 @@ export default function AdminApplicationDetailPage({
   const { id } = use(params);
   const { user } = useAuth();
 
-  const [application, setApplication] = useState<any | null>(null);
+  const [application, setApplication] = useState<AdminDossierApplication | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -91,7 +96,7 @@ export default function AdminApplicationDetailPage({
   const [termsError, setTermsError] = useState<string | null>(null);
   const [termsSuccess, setTermsSuccess] = useState<string | null>(null);
 
-  const loadApplicationData = async () => {
+  const loadApplicationData = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
@@ -125,7 +130,7 @@ export default function AdminApplicationDetailPage({
         setFinancialSignals([]);
       }
 
-      let reviews: any[] = [];
+      let reviews: Awaited<ReturnType<typeof api.getReviewsByApplication>> = [];
       try {
         reviews = await api.getReviewsByApplication(id);
       } catch {}
@@ -181,21 +186,28 @@ export default function AdminApplicationDetailPage({
           setDecisionNotes(latestReview.notes);
         }
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
+      const errObj = err as { userMessage?: string; message?: string };
       if (err instanceof ApiError && err.status === 404) {
         setError('Application not found');
       } else {
-        setError(err?.userMessage || err?.message || 'Failed to load application details. Please try again.');
+        setError(errObj?.userMessage || errObj?.message || 'Failed to load application details. Please try again.');
       }
       setApplication(null);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
-    loadApplicationData();
-  }, [id]);
+    let active = true;
+    Promise.resolve().then(() => {
+      if (active) void loadApplicationData();
+    });
+    return () => {
+      active = false;
+    };
+  }, [loadApplicationData]);
 
   const assessment = application?.assessment;
 
@@ -313,9 +325,9 @@ export default function AdminApplicationDetailPage({
 
       setRecordSuccess(true);
       setTimeout(() => setRecordSuccess(false), 4000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to submit review:', err);
-      setReviewError(err?.message || 'Failed to submit review to backend.');
+      setReviewError(err instanceof Error ? err.message : 'Failed to submit review to backend.');
     } finally {
       setIsSubmitting(false);
     }
@@ -414,7 +426,7 @@ export default function AdminApplicationDetailPage({
                 className="text-xs py-0.5 px-2.5"
               />
             )}
-            {application.status !== 'COMPLETED' && !isEditingTerms && (
+            {application.status !== 'REVIEW_COMPLETED' && !isEditingTerms && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1223,11 +1235,13 @@ export default function AdminApplicationDetailPage({
                 ? Math.round(parseFloat(String(a.confidence)) * 100)
                 : null;
               const assessedAt = a.assessed_at || a.created_at;
+              const explKeyFactors =
+                a.explanation && Array.isArray((a.explanation as { key_factors?: unknown }).key_factors)
+                  ? ((a.explanation as { key_factors: string[] }).key_factors)
+                  : [];
               const keyFactors: string[] = Array.isArray(a.key_factors)
                 ? a.key_factors
-                : (a.explanation && Array.isArray((a.explanation as any)?.key_factors)
-                  ? (a.explanation as any).key_factors
-                  : []);
+                : explKeyFactors;
               const modelVersion = a.model_version ?? 'unknown';
               const modelName = a.model_name ?? a.model_version ?? 'volatility-aware-risk-model';
 
