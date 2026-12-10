@@ -1,71 +1,16 @@
-# Python
-__pycache__/
-*.py[cod]
-*$py.class
-*.so
-.Python
-.venv/
-.venv-ml/
-venv/
-.env
-uv.lock.bak
+# Dependencies
+node_modules/
 
-# uv
-.uv/
-.uv-cache/
-
-# Distribution / packaging
-dist/
+# Next.js build outputs
+.next/
+out/
 build/
-*.egg-info/
-*.egg
-*.whl
+next-env.d.ts
+*.tsbuildinfo
 
-# Secrets / local config
+# Local environment files
 .env
-!.env.example
-*.pem
-*.key
-
-# Databases
-*.db
-*.sqlite
-*.sqlite3
-
-# Data (local prototype datasets — keep tracked only if explicitly added)
-# Uncomment to ignore large local datasets:
-# data/raw/*
-# data/processed/*
-# data/synthetic/*
-# !data/synthetic/demo/.gitkeep
-
-# Model artifacts / experiments
-models/artifacts/*
-!models/artifacts/.gitkeep
-!models/artifacts/logistic_regression_baseline*
-!models/artifacts/volatility_aware_risk_model*
-!models/artifacts/FINAL_MODEL.json
-!models/artifacts/credit_risk_preprocessor*
-models/checkpoints/*
-!models/checkpoints/.gitkeep
-mlruns/
-mlartifacts/
-
-# Notebooks
-.ipynb_checkpoints/
-*.ipynb_checkpoints
-
-# Testing / coverage
-.pytest_cache/
-.coverage
-coverage.xml
-htmlcov/
-*.cover
-
-# Caches
-.mypy_cache/
-.ruff_cache/
-.duckdb*
+.env*.local
 
 # IDE / OS
 .idea/
@@ -74,25 +19,3 @@ htmlcov/
 *.swo
 .DS_Store
 Thumbs.db
-
-# Docker
-.dockerignore
-
-# Streamlit
-.streamlit/secrets.toml
-
-# Next.js / Node (root standalone)
-node_modules/
-.next/
-out/
-next-env.d.ts
-.env*.local
-*.tsbuildinfo
-
-# Frontend (legacy workspace)
-frontend/node_modules/
-frontend/.next/
-frontend/out/
-frontend/build/
-frontend/.env*.local
-frontend/next-env.d.ts
