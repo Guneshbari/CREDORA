@@ -74,13 +74,7 @@ export class CredoraApiClient {
   private onUnauthorized?: () => void;
 
   constructor(config?: ApiClientConfig) {
-    const envUrl =
-      typeof process !== 'undefined' && process.env
-        ? typeof window === 'undefined'
-          ? process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL
-          : process.env.NEXT_PUBLIC_API_URL
-        : undefined;
-    this.baseUrl = config?.baseUrl || envUrl || 'http://localhost:8000';
+    this.baseUrl = config?.baseUrl || '';
     this.timeoutMs = config?.timeoutMs || 15000;
     this.token = config?.token || null;
     this.onUnauthorized = config?.onUnauthorized;
