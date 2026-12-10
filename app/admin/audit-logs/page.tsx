@@ -414,7 +414,7 @@ export default function AdminAuditLogsPage() {
             <Loader2 className="size-8 animate-spin text-[#472393] mx-auto" />
             <h3 className="text-base font-semibold text-foreground">Loading audit records from ledger...</h3>
             <p className="text-xs text-foreground-muted max-w-sm mx-auto">
-              Connecting to PostgreSQL audit log storage and validating cryptographic signatures.
+              Loading local CREDORA demo audit log records.
             </p>
           </Card>
         ) : error ? (

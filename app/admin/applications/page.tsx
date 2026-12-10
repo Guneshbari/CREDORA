@@ -279,7 +279,7 @@ export default function AdminApplicationsPage() {
           <Loader2 className="size-8 animate-spin text-foreground mx-auto" />
           <h3 className="text-base font-semibold text-foreground">Loading credit dossiers from backend...</h3>
           <p className="text-xs text-foreground-muted max-w-sm mx-auto">
-            Retrieving live applications and review flags from PostgreSQL.
+            Retrieving demo applications and review flags from local CREDORA store.
           </p>
         </Card>
       ) : error ? (

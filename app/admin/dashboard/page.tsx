@@ -257,7 +257,7 @@ export default function AdminDashboardPage() {
               Portfolio Resilient
             </Badge>
             <Badge variant="outline" className="text-xs font-mono text-foreground-secondary border-border">
-              PostgreSQL Live
+              Local Demo Store
             </Badge>
           </div>
           <p className="text-sm sm:text-base text-foreground-secondary">
@@ -755,7 +755,7 @@ export default function AdminDashboardPage() {
               </span>
             </div>
             <p className="text-foreground-secondary text-xs sm:text-sm leading-relaxed">
-              Real-time alternative credit evaluations utilize the active volatility-aware LightGBM risk model (v1.0.0) with fitted TelemetryFeaturePipeline preprocessing and persisted TreeSHAP attributions.
+              Demo credit evaluations use the deterministic CREDORA rule-based scoring rubric over synthetic gig-worker telemetry and factor attributions.
             </p>
           </div>
         </Card>
@@ -1057,7 +1057,7 @@ export default function AdminDashboardPage() {
               {reviewSuccess && (
                 <div className="p-3 rounded-xl bg-surface-highlight border border-border text-foreground text-sm flex items-center gap-2">
                   <CheckCircle2 className="size-4 shrink-0" />
-                  <span>Review outcome recorded to PostgreSQL audit ledger successfully.</span>
+                  <span>Review outcome recorded to local CREDORA demo audit log.</span>
                 </div>
               )}
 

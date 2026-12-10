@@ -55,7 +55,7 @@ export default function UserProfilePage() {
   const [syncSuccess, setSyncSuccess] = useState<string | null>(null);
   const [revokingId, setRevokingId] = useState<string | null>(null);
 
-  // DPDP Consent preferences state (persistent PostgreSQL backed)
+  // DPDP Consent preferences state (persisted in local CREDORA demo store)
   const [consentBenchmark, setConsentBenchmark] = useState<boolean>(false);
   const [consentRealtime, setConsentRealtime] = useState<boolean>(false);
   const [consentAlerts, setConsentAlerts] = useState<boolean>(false);
@@ -64,7 +64,7 @@ export default function UserProfilePage() {
   const [preferenceSuccess, setPreferenceSuccess] = useState<string | null>(null);
   const [preferenceError, setPreferenceError] = useState<string | null>(null);
 
-  // Applicant Profile Editing State (persistent PostgreSQL backed via PATCH /api/v1/applicants/{id})
+  // Applicant Profile Editing State (persisted in local CREDORA demo store)
   const [isEditingProfile, setIsEditingProfile] = useState<boolean>(false);
   const [isSavingProfile, setIsSavingProfile] = useState<boolean>(false);
   const [profileSuccess, setProfileSuccess] = useState<string | null>(null);
@@ -861,7 +861,7 @@ export default function UserProfilePage() {
               Privacy Safeguards & DPDP Consent Preferences
             </h2>
             <p className="text-xs text-foreground-secondary">
-              Authoritative persistent consent preferences backed by PostgreSQL audit records.
+              Persistent consent preferences stored in your local CREDORA demo session.
             </p>
           </div>
           {loadingPreferences && (

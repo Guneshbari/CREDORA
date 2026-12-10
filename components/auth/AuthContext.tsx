@@ -138,7 +138,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
 
-  // Load session from FastAPI on initial mount using stored JWT
+  // Load demo session from local CREDORA store on initial mount
   useEffect(() => {
     let isMounted = true;
 
@@ -266,7 +266,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
 
       try {
-        // Authenticate with real FastAPI endpoint: POST /api/v1/auth/login
+        // Authenticate against local CREDORA demo user store
         const tokenResp = await api.login({
           email: cleanEmail,
           password: cleanPassword,

@@ -1116,7 +1116,7 @@ export default function AdminApplicationDetailPage({
             <div className="p-4 rounded-2xl bg-surface-highlight border border-border text-foreground text-sm flex items-center gap-2.5">
               <CheckCircle2 className="size-4 shrink-0" />
               <span>
-                Underwriting decision committed to PostgreSQL audit ledger successfully. Status updated to{' '}
+                Review decision saved to local CREDORA demo audit log. Status updated to{' '}
                 <strong className="text-foreground">
                   {application.status.replace(/_/g, ' ')}
                 </strong>

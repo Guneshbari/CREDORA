@@ -102,7 +102,7 @@ export default function UserResultsRedirectPage() {
       <div className="size-10 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
       <h2 className="text-base font-semibold text-foreground">Opening Verified Assessment Report...</h2>
       <p className="text-xs text-foreground-secondary">
-        Resolving your latest verified credit dossier and explainable TreeSHAP factors.
+        Resolving your latest CREDORA demo assessment dossier and explainable rule factors.
       </p>
     </div>
   );

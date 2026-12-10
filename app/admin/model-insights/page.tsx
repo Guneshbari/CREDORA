@@ -195,7 +195,7 @@ export default function AdminModelInsightsPage() {
     const cardData = {
       modelName: activeModel?.model_name || 'volatility-aware-risk-model',
       modelVersion: activeModel ? `v${activeModel.version}` : 'v1.0.0',
-      algorithm: activeModel?.algorithm || 'LightGBM + RobustScaler + TreeSHAP',
+      algorithm: activeModel?.algorithm || 'Deterministic Rule-Based Demo Rubric',
       status: activeModel?.is_active ? 'ACTIVE_PROTOTYPE' : 'STANDBY',
       exportedAt: new Date().toISOString(),
       createdAt: activeModel?.created_at || new Date().toISOString(),
@@ -218,11 +218,11 @@ export default function AdminModelInsightsPage() {
             note: 'Demographic parity and equalized-odds metrics require a defined protected-group evaluation dataset and computed audit results.',
           },
       explainability: {
-        framework: 'TreeSHAP',
-        status: globalSHAP ? 'GLOBAL_AND_LOCAL_TREESHAP_ACTIVE' : 'LOCAL_TREESHAP_ACTIVE',
+        framework: 'Deterministic Factor Attribution',
+        status: globalSHAP ? 'GLOBAL_AND_LOCAL_DEMO_FACTORS_ACTIVE' : 'LOCAL_DEMO_FACTORS_ACTIVE',
         note: globalSHAP
-          ? 'TreeSHAP feature attributions generated for individual scored assessments and aggregated globally across offline evaluation dataset.'
-          : 'Local TreeSHAP feature attributions are generated for individual scored assessments.',
+          ? 'Rule-based factor attributions generated for individual demo assessments and aggregated across synthetic demo cohort.'
+          : 'Local rule-based factor attributions are generated for individual demo assessments.',
         globalSHAPSummary: globalSHAP
           ? {
               sampleCount: globalSHAP.sample_count,
@@ -347,7 +347,7 @@ export default function AdminModelInsightsPage() {
           <span className="text-sm sm:text-base font-bold text-foreground font-mono block">
             {modelVersions.length}
           </span>
-          <span className="text-xs text-foreground-secondary block">In PostgreSQL Registry</span>
+          <span className="text-xs text-foreground-secondary block">In Local Demo Registry</span>
         </div>
 
         <div className="p-4 rounded-2xl bg-surface border border-border shadow-card space-y-1">
@@ -389,7 +389,7 @@ export default function AdminModelInsightsPage() {
             Production Prototype ML Model Active
           </span>
           <p className="text-foreground-secondary text-xs sm:text-sm leading-relaxed">
-            The active assessment model <strong className="text-foreground">{activeModel?.model_name || 'volatility-aware-risk-model'}{activeModel ? ` (v${activeModel.version})` : ''}</strong> is registered and serving live prototype credit assessments. LightGBM inference and local TreeSHAP explanations have been verified through the end-to-end assessment pipeline.
+            The active demo rubric <strong className="text-foreground">{activeModel?.model_name || 'credora-deterministic-demo-rubric'}{activeModel ? ` (v${activeModel.version})` : ''}</strong> is selected for local synthetic credit assessments. Deterministic rule-based scoring and factor attributions are used for demonstration only (not a live ML model).
           </p>
         </div>
       </div>
@@ -699,16 +699,16 @@ export default function AdminModelInsightsPage() {
         </div>
       </Card>
 
-      {/* 4. TREESHAP EXPLAINABILITY */}
+      {/* 4. FACTOR EXPLAINABILITY */}
       <Card className="p-6 bg-surface border-border space-y-5">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border">
           <div>
             <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
               <Sparkles className="size-4.5 text-mint" />
-              TreeSHAP Explainability — Active
+              Rule-Based Factor Explainability — Active
             </h2>
             <p className="text-xs sm:text-sm text-foreground-secondary">
-              Local TreeSHAP feature attributions are generated for scored assessments and are displayed in applicant and reviewer assessment views.
+              Local rule-based factor attributions are generated for scored demo assessments and are displayed in applicant and reviewer assessment views.
             </p>
           </div>
           <Badge variant="mint" className="text-xs font-mono">
@@ -725,7 +725,7 @@ export default function AdminModelInsightsPage() {
                 Global Feature Importance — Model-Level SHAP Aggregation
               </h3>
               <p className="text-xs text-foreground-secondary leading-relaxed max-w-xl">
-                Mean absolute SHAP values computed from the offline evaluation dataset using the existing TreeSHAP infrastructure.
+                Illustrative cohort factor weights aggregated over the synthetic CREDORA demonstration dataset (not a live ML SHAP audit).
                 This represents <strong className="text-foreground">model-level feature importance</strong>, not individual applicant explanations.
                 No applicant personal data is included in this aggregation.
               </p>
@@ -968,7 +968,7 @@ export default function AdminModelInsightsPage() {
               <Clock className="size-6 text-foreground-secondary mx-auto" />
               <p className="text-sm font-medium text-foreground">No model versions registered in backend yet</p>
               <p className="text-xs sm:text-sm text-foreground-secondary">
-                Model versions will appear here as assessment engines are registered in PostgreSQL.
+                Demo rubric versions will appear here as they are registered in the local CREDORA demo store.
               </p>
             </div>
           )}

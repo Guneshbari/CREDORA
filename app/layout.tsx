@@ -16,9 +16,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'CREDORA | Volatility-Aware Credit Assessment for the Invisible',
+  title: 'CREDORA | Gig-Worker Alternative Credit Assessment Demo',
   description:
-    'Explainable alternative credit intelligence evaluating cashflow patterns, gig platform resilience, and recovery dynamics.',
+    'CREDORA local demonstration evaluating synthetic gig-worker cashflow patterns, platform resilience, and deterministic rule-based credit risk explanations.',
 };
 
 export const viewport: Viewport = {
