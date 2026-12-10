@@ -1,0 +1,709 @@
+// CREDORA API Client and Contract Adapters
+// Single communication layer for CREDORA frontend
+
+import type {
+  CreditAssessmentResult,
+  LoginRequest,
+  TokenResponse,
+  UserResponse,
+  UserCreateRequest,
+  OperationalAlert,
+  AuditLogEntry,
+} from '@/types';
+
+import { ApiError, type ApiErrorCode } from './errors';
+import type {
+  BackendApplicantProfile,
+  BackendApplicantProfileCreate,
+  BackendApplicantProfileUpdate,
+  BackendApplication,
+  BackendApplicationCreate,
+  BackendApplicationUpdate,
+  BackendAssessment,
+  BackendFinancialSignal,
+  BackendFinancialSignalCreate,
+  BackendConsent,
+  BackendConsentCreate,
+  BackendConsentPreferences,
+  BackendConsentPreferencesUpdate,
+  BackendConsentPreferenceItem,
+  BackendUnderwriterReview,
+  BackendUnderwriterReviewCreate,
+  BackendModelVersion,
+  BackendFairnessAuditRequest,
+  BackendFairnessAuditResponse,
+  BackendGlobalSHAPResponse,
+  BackendAuditLog,
+  BackendPortfolioAnalytics,
+  BackendSectorRiskItem,
+  BackendOperationalAlertResponse,
+  PortfolioAnalyticsQueryParams,
+} from './types';
+import {
+  adaptAssessment,
+  adaptPortfolioAnalytics,
+  adaptSectorRisk,
+  adaptOperationalAlert,
+  adaptAuditLog,
+  type AdaptedPortfolioAnalytics,
+  type AdaptedSectorRisk,
+} from './adapters';
+
+export * from './errors';
+export * from './types';
+export * from './adapters';
+export type { AuditLogEntry } from '@/types';
+
+export interface ApiClientConfig {
+  baseUrl?: string;
+  timeoutMs?: number;
+  headers?: Record<string, string>;
+  token?: string | null;
+  onUnauthorized?: () => void;
+}
+
+export interface ApiRequestOptions extends RequestInit {
+  maxRetries?: number;
+}
+
+export class CredoraApiClient {
+  private baseUrl: string;
+  private timeoutMs: number;
+  private defaultHeaders: Record<string, string>;
+  private token: string | null = null;
+  private onUnauthorized?: () => void;
+
+  constructor(config?: ApiClientConfig) {
+    const envUrl =
+      typeof process !== 'undefined' && process.env
+        ? typeof window === 'undefined'
+          ? process.env.INTERNAL_API_URL || process.env.NEXT_PUBLIC_API_URL
+          : process.env.NEXT_PUBLIC_API_URL
+        : undefined;
+    this.baseUrl = config?.baseUrl || envUrl || 'http://localhost:8000';
+    this.timeoutMs = config?.timeoutMs || 15000;
+    this.token = config?.token || null;
+    this.onUnauthorized = config?.onUnauthorized;
+    this.defaultHeaders = {
+      'Content-Type': 'application/json',
+      Accept: 'application/json',
+      ...(config?.headers || {}),
+    };
+  }
+
+  setToken(token: string | null): void {
+    this.token = token;
+  }
+
+  getToken(): string | null {
+    return this.token;
+  }
+
+  clearToken(): void {
+    this.token = null;
+  }
+
+  public async request<T>(endpoint: string, options?: ApiRequestOptions): Promise<T> {
+    const method = (options?.method || 'GET').toUpperCase();
+    const isIdempotent = method === 'GET' || method === 'HEAD';
+    // Allow at most 1 retry for idempotent operations on transient failures (status 0, 408, 502..504)
+    // Non-idempotent operations (POST, PUT, PATCH, DELETE) are NEVER retried automatically
+    const maxRetries = isIdempotent ? (options?.maxRetries ?? 1) : 0;
+
+    let attempt = 0;
+    while (true) {
+      try {
+        return await this.executeRequest<T>(endpoint, options);
+      } catch (err: unknown) {
+        if (err instanceof ApiError) {
+          const isTransient =
+            err.status === 0 ||
+            err.status === 408 ||
+            (err.status >= 502 && err.status <= 504);
+          if (isIdempotent && isTransient && attempt < maxRetries) {
+            attempt++;
+            await new Promise((resolve) => setTimeout(resolve, 150 * attempt));
+            continue;
+          }
+        }
+        throw err;
+      }
+    }
+  }
+
+  private async executeRequest<T>(endpoint: string, options?: ApiRequestOptions): Promise<T> {
+    const url = `${this.baseUrl.replace(/\/$/, '')}/${endpoint.replace(/^\//, '')}`;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), this.timeoutMs);
+
+    const headers: Record<string, string> = {
+      ...this.defaultHeaders,
+      ...((options?.headers as Record<string, string>) || {}),
+    };
+
+    if (this.token && !headers['Authorization']) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+
+    try {
+      const response = await fetch(url, {
+        ...options,
+        signal: controller.signal,
+        headers,
+      });
+
+      if (!response.ok) {
+        if (response.status === 401 && this.onUnauthorized) {
+          this.onUnauthorized();
+        }
+
+        let errorData: unknown;
+        try {
+          errorData = await response.json();
+        } catch {
+          try {
+            errorData = await response.text();
+          } catch {
+            errorData = null;
+          }
+        }
+        throw ApiError.fromResponse(response.status, errorData);
+      }
+
+      // Handle 204 No Content
+      if (response.status === 204) {
+        return undefined as unknown as T;
+      }
+
+      try {
+        return (await response.json()) as T;
+      } catch (parseErr: unknown) {
+        throw new ApiError(
+          'Failed to parse server response as JSON',
+          502,
+          parseErr,
+          'SCHEMA_ERROR',
+          'The server returned an invalid or malformed response.'
+        );
+      }
+    } catch (err: unknown) {
+      if (err instanceof ApiError) throw err;
+      if (err instanceof Error && err.name === 'AbortError') {
+        throw new ApiError(
+          'Request timed out',
+          408,
+          null,
+          'TIMEOUT',
+          'The request timed out waiting for the server to respond.'
+        );
+      }
+      throw new ApiError(
+        err instanceof Error ? err.message : 'Network connection error occurred',
+        0,
+        err,
+        'NETWORK_ERROR',
+        'Unable to reach the server. Please check your network connection.'
+      );
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // =========================================================================
+  // 1. AUTHENTICATION & IDENTITY ENDPOINTS
+  // =========================================================================
+
+  async login(credentials: LoginRequest): Promise<TokenResponse> {
+    const response = await this.request<TokenResponse>('/api/v1/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: credentials.email.trim().toLowerCase(),
+        password: credentials.password,
+      }),
+    });
+    if (response.access_token) {
+      this.setToken(response.access_token);
+    }
+    return response;
+  }
+
+  async getMe(): Promise<UserResponse> {
+    return this.request<UserResponse>('/api/v1/auth/me', {
+      method: 'GET',
+    });
+  }
+
+  async register(data: UserCreateRequest): Promise<UserResponse> {
+    return this.request<UserResponse>('/api/v1/users', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: data.email.trim().toLowerCase(),
+        password: data.password,
+        role: data.role || 'APPLICANT',
+      }),
+    });
+  }
+
+  // =========================================================================
+  // 2. APPLICANT PROFILES
+  // =========================================================================
+
+  async createApplicant(data: BackendApplicantProfileCreate): Promise<BackendApplicantProfile> {
+    const payload = {
+      ...data,
+      gig_work_type: data.gig_work_type || data.work_type || 'GIG_WORKER',
+      years_working:
+        data.years_working !== undefined
+          ? data.years_working
+          : data.experience_months
+          ? Number((data.experience_months / 12).toFixed(1))
+          : undefined,
+      business_or_loan_purpose:
+        data.business_or_loan_purpose || data.preferred_loan_purpose,
+      average_working_days:
+        data.average_working_days !== undefined
+          ? data.average_working_days
+          : data.average_working_days_per_week
+          ? Math.min(31, Math.round(data.average_working_days_per_week * 4.33))
+          : undefined,
+    };
+    return this.request<BackendApplicantProfile>('/api/v1/applicants', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getApplicantProfile(profileId: string): Promise<BackendApplicantProfile> {
+    return this.request<BackendApplicantProfile>(`/api/v1/applicants/${encodeURIComponent(profileId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async getApplicantByUserId(userId: string): Promise<BackendApplicantProfile> {
+    return this.request<BackendApplicantProfile>(`/api/v1/applicants/user/${encodeURIComponent(userId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async updateApplicantProfile(
+    profileId: string,
+    data: BackendApplicantProfileUpdate | Partial<BackendApplicantProfileCreate>
+  ): Promise<BackendApplicantProfile> {
+    return this.request<BackendApplicantProfile>(`/api/v1/applicants/${encodeURIComponent(profileId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    });
+  }
+
+  // =========================================================================
+  // 3. CREDIT APPLICATIONS
+  // =========================================================================
+
+  async getApplications(params?: {
+    skip?: number;
+    limit?: number;
+    status?: string;
+    applicant_profile_id?: string;
+  }): Promise<BackendApplication[]> {
+    const query = new URLSearchParams();
+    if (params?.skip !== undefined) query.append('skip', String(params.skip));
+    if (params?.limit !== undefined) query.append('limit', String(params.limit));
+    if (params?.status) query.append('status', params.status);
+    if (params?.applicant_profile_id) query.append('applicant_profile_id', params.applicant_profile_id);
+    const qs = query.toString();
+    return this.request<BackendApplication[]>(`/api/v1/applications${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  }
+
+  async createApplication(data: BackendApplicationCreate): Promise<BackendApplication> {
+    return this.request<BackendApplication>('/api/v1/applications', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getApplicationById(applicationId: string): Promise<BackendApplication> {
+    return this.request<BackendApplication>(`/api/v1/applications/${encodeURIComponent(applicationId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async getApplicationsByApplicant(applicantProfileId: string): Promise<BackendApplication[]> {
+    return this.request<BackendApplication[]>(
+      `/api/v1/applications/applicant/${encodeURIComponent(applicantProfileId)}`,
+      { method: 'GET' }
+    );
+  }
+
+  async updateApplicationStatus(
+    applicationId: string,
+    status: string,
+    note?: string
+  ): Promise<BackendApplication> {
+    const query = new URLSearchParams({ status });
+    if (note) query.append('note', note);
+    return this.request<BackendApplication>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/status?${query.toString()}`,
+      { method: 'PATCH' }
+    );
+  }
+
+  /**
+   * P3-06: Update application loan terms (requested_loan_amount, loan_purpose, preferred_repayment_period)
+   * Dispatches PATCH /api/v1/applications/{application_id}.
+   */
+  async updateApplication(
+    applicationId: string,
+    data: BackendApplicationUpdate
+  ): Promise<BackendApplication> {
+    return this.request<BackendApplication>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(data),
+      }
+    );
+  }
+
+  // =========================================================================
+  // 4. CREDIT ASSESSMENTS
+  // =========================================================================
+
+  async triggerAssessment(applicationId: string, modelVersionId?: string): Promise<BackendAssessment> {
+    const qs = modelVersionId ? `?model_version_id=${encodeURIComponent(modelVersionId)}` : '';
+    const res = await this.request<BackendAssessment>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/assess${qs}`,
+      {
+        method: 'POST',
+      }
+    );
+    if (typeof window !== 'undefined' && window.sessionStorage) {
+      try {
+        window.sessionStorage.setItem(`credora_assessment_${applicationId}`, JSON.stringify(res));
+      } catch {}
+    }
+    return res;
+  }
+
+  async getAssessmentById(assessmentId: string): Promise<BackendAssessment> {
+    return this.request<BackendAssessment>(`/api/v1/assessments/${encodeURIComponent(assessmentId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async getLatestAssessmentByApplication(applicationId: string): Promise<BackendAssessment> {
+    return this.request<BackendAssessment>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/assessments/latest`,
+      { method: 'GET' }
+    );
+  }
+
+  /**
+   * P2-11: Fetch all historical assessments for an application in reverse-chronological order.
+   * Required by the reviewer/admin application dossier historical assessment section.
+   * Authorization follows existing application ownership/role rules enforced by the backend.
+   */
+  async getAssessmentsByApplication(applicationId: string): Promise<BackendAssessment[]> {
+    return this.request<BackendAssessment[]>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/assessments`,
+      { method: 'GET' }
+    );
+  }
+
+  // =========================================================================
+  // 5. FINANCIAL SIGNALS
+  // =========================================================================
+
+  async recordFinancialSignals(
+    applicationId: string,
+    signals: BackendFinancialSignalCreate
+  ): Promise<BackendFinancialSignal> {
+    return this.request<BackendFinancialSignal>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/financial-signals`,
+      {
+        method: 'POST',
+        body: JSON.stringify(signals),
+      }
+    );
+  }
+
+  async getFinancialSignals(applicationId: string): Promise<BackendFinancialSignal[]> {
+    return this.request<BackendFinancialSignal[]>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/financial-signals`,
+      { method: 'GET' }
+    );
+  }
+
+  // =========================================================================
+  // 6. CONSENTS
+  // =========================================================================
+
+  async createConsent(data: BackendConsentCreate): Promise<BackendConsent> {
+    return this.request<BackendConsent>('/api/v1/consents', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    });
+  }
+
+  async getActiveConsentsByApplication(applicationId: string): Promise<BackendConsent[]> {
+    return this.request<BackendConsent[]>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/consents/active`,
+      { method: 'GET' }
+    );
+  }
+
+  async revokeConsent(consentId: string): Promise<BackendConsent> {
+    return this.request<BackendConsent>(`/api/v1/consents/${encodeURIComponent(consentId)}/revoke`, {
+      method: 'POST',
+    });
+  }
+
+  async getConsentPreferences(userId?: string): Promise<BackendConsentPreferences> {
+    const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+    return this.request<BackendConsentPreferences>(`/api/v1/consents/preferences${query}`, {
+      method: 'GET',
+    });
+  }
+
+  async updateConsentPreferences(
+    preferences: BackendConsentPreferencesUpdate,
+    userId?: string
+  ): Promise<BackendConsentPreferences> {
+    const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+    return this.request<BackendConsentPreferences>(`/api/v1/consents/preferences${query}`, {
+      method: 'PATCH',
+      body: JSON.stringify(preferences),
+    });
+  }
+
+  async revokeConsentPreference(
+    preferenceKey: string,
+    userId?: string
+  ): Promise<BackendConsentPreferences> {
+    const query = userId ? `?user_id=${encodeURIComponent(userId)}` : '';
+    return this.request<BackendConsentPreferences>(
+      `/api/v1/consents/preferences/${encodeURIComponent(preferenceKey)}/revoke${query}`,
+      { method: 'POST' }
+    );
+  }
+
+  // =========================================================================
+  // 7. UNDERWRITER REVIEWS
+  // =========================================================================
+
+  async createReview(
+    applicationId: string,
+    review: BackendUnderwriterReviewCreate
+  ): Promise<BackendUnderwriterReview> {
+    const payload = {
+      application_id: applicationId,
+      ...review,
+    };
+    return this.request<BackendUnderwriterReview>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/reviews`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  async getReviewsByApplication(applicationId: string): Promise<BackendUnderwriterReview[]> {
+    return this.request<BackendUnderwriterReview[]>(
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/reviews`,
+      { method: 'GET' }
+    );
+  }
+
+  async getReviewsByReviewer(reviewerId: string): Promise<BackendUnderwriterReview[]> {
+    return this.request<BackendUnderwriterReview[]>(
+      `/api/v1/reviewers/${encodeURIComponent(reviewerId)}/reviews`,
+      { method: 'GET' }
+    );
+  }
+
+  // =========================================================================
+  // 8. MODEL VERSIONS
+  // =========================================================================
+
+  async getModelVersions(params?: {
+    skip?: number;
+    limit?: number;
+    is_active?: boolean;
+  }): Promise<BackendModelVersion[]> {
+    const query = new URLSearchParams();
+    if (params?.skip !== undefined) query.append('skip', String(params.skip));
+    if (params?.limit !== undefined) query.append('limit', String(params.limit));
+    if (params?.is_active !== undefined) query.append('is_active', String(params.is_active));
+    const qs = query.toString();
+    return this.request<BackendModelVersion[]>(`/api/v1/model-versions${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  }
+
+  async activateModelVersion(id: string): Promise<BackendModelVersion> {
+    return this.request<BackendModelVersion>(
+      `/api/v1/model-versions/${encodeURIComponent(id)}/activate`,
+      { method: 'POST' }
+    );
+  }
+
+  async runFairnessAudit(
+    id: string,
+    data?: BackendFairnessAuditRequest
+  ): Promise<BackendFairnessAuditResponse> {
+    return this.request<BackendFairnessAuditResponse>(
+      `/api/v1/model-versions/${encodeURIComponent(id)}/fairness-audit`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data || {}),
+      }
+    );
+  }
+
+  /**
+   * P2-10: Compute global/model-level SHAP feature importance for a registered model version.
+   * Uses the existing TreeSHAP infrastructure over the offline evaluation dataset.
+   * Results represent model-level feature importance — NOT individual applicant explanations.
+   * Restricted to ADMIN and REVIEWER roles by the backend.
+   */
+  async getGlobalSHAP(modelVersionId: string): Promise<BackendGlobalSHAPResponse> {
+    return this.request<BackendGlobalSHAPResponse>(
+      `/api/v1/model-versions/${encodeURIComponent(modelVersionId)}/global-shap`,
+      { method: 'POST' }
+    );
+  }
+
+  // =========================================================================
+  // 9. AUDIT LOGS
+  // =========================================================================
+
+  async getAuditLogs(params?: {
+    skip?: number;
+    limit?: number;
+    action?: string;
+    entity_type?: string;
+    entity_id?: string;
+    user_id?: string;
+    application_id?: string;
+  }): Promise<BackendAuditLog[]> {
+    const query = new URLSearchParams();
+    if (params?.skip !== undefined) query.append('skip', String(params.skip));
+    if (params?.limit !== undefined) query.append('limit', String(params.limit));
+    if (params?.action) query.append('action', params.action);
+    if (params?.entity_type) query.append('entity_type', params.entity_type);
+    if (params?.entity_id) query.append('entity_id', params.entity_id);
+    if (params?.user_id) query.append('user_id', params.user_id);
+    if (params?.application_id) query.append('application_id', params.application_id);
+    const qs = query.toString();
+    return this.request<BackendAuditLog[]>(`/api/v1/audit-logs${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  }
+
+  async getAuditLogsAdapted(params?: {
+    skip?: number;
+    limit?: number;
+    action?: string;
+    entity_type?: string;
+    entity_id?: string;
+    user_id?: string;
+    application_id?: string;
+  }): Promise<AuditLogEntry[]> {
+    const raw = await this.getAuditLogs(params);
+    return raw.map(adaptAuditLog);
+  }
+
+  // =========================================================================
+  // 10. PORTFOLIO ANALYTICS
+  // =========================================================================
+
+  async getPortfolioAnalytics(params?: PortfolioAnalyticsQueryParams): Promise<BackendPortfolioAnalytics> {
+    const query = new URLSearchParams();
+    if (params?.start_date) query.append('start_date', params.start_date);
+    if (params?.end_date) query.append('end_date', params.end_date);
+    const qs = query.toString();
+    return this.request<BackendPortfolioAnalytics>(`/api/v1/analytics/portfolio${qs ? `?${qs}` : ''}`, {
+      method: 'GET',
+    });
+  }
+
+  async getSectorRisk(): Promise<BackendSectorRiskItem[]> {
+    return this.request<BackendSectorRiskItem[]>('/api/v1/analytics/sector-risk', {
+      method: 'GET',
+    });
+  }
+
+  async getPortfolioAnalyticsAdapted(params?: PortfolioAnalyticsQueryParams): Promise<AdaptedPortfolioAnalytics> {
+    const raw = await this.getPortfolioAnalytics(params);
+    return adaptPortfolioAnalytics(raw);
+  }
+
+  async getSectorRiskAdapted(): Promise<AdaptedSectorRisk[]> {
+    const raw = await this.getSectorRisk();
+    return adaptSectorRisk(raw);
+  }
+
+  // =========================================================================
+  // 11. ADAPTER-BACKED CONVENIENCE METHODS (Frontend Domain Models)
+  // =========================================================================
+
+  async triggerAssessmentAdapted(
+    applicationId: string,
+    modelVersionId?: string
+  ): Promise<CreditAssessmentResult> {
+    const raw = await this.triggerAssessment(applicationId, modelVersionId);
+    return adaptAssessment(raw);
+  }
+
+  // --- Operational Alerts ---
+
+  async getOperationalAlerts(params?: {
+    status?: string;
+    limit?: number;
+    skip?: number;
+  }): Promise<OperationalAlert[]> {
+    const query = new URLSearchParams();
+    if (params?.status) query.set('status', params.status);
+    if (params?.limit) query.set('limit', String(params.limit));
+    if (params?.skip) query.set('skip', String(params.skip));
+    const qs = query.toString();
+    const endpoint = `/api/v1/operational-alerts${qs ? `?${qs}` : ''}`;
+    const data = await this.request<BackendOperationalAlertResponse[]>(endpoint, {
+      method: 'GET',
+    });
+    return (data || []).map(adaptOperationalAlert);
+  }
+
+  async getOperationalAlert(id: string): Promise<OperationalAlert> {
+    const data = await this.request<BackendOperationalAlertResponse>(
+      `/api/v1/operational-alerts/${encodeURIComponent(id)}`,
+      { method: 'GET' }
+    );
+    return adaptOperationalAlert(data);
+  }
+
+  async acknowledgeOperationalAlert(id: string): Promise<OperationalAlert> {
+    const data = await this.request<BackendOperationalAlertResponse>(
+      `/api/v1/operational-alerts/${encodeURIComponent(id)}/acknowledge`,
+      { method: 'PATCH' }
+    );
+    return adaptOperationalAlert(data);
+  }
+
+  async resolveOperationalAlert(id: string): Promise<OperationalAlert> {
+    const data = await this.request<BackendOperationalAlertResponse>(
+      `/api/v1/operational-alerts/${encodeURIComponent(id)}/resolve`,
+      { method: 'PATCH' }
+    );
+    return adaptOperationalAlert(data);
+  }
+}
+
+// Singleton instance & factory
+export const api: CredoraApiClient = new CredoraApiClient();
+
+export function createApiClient(config?: ApiClientConfig): CredoraApiClient {
+  return new CredoraApiClient(config);
+}

@@ -1,0 +1,89 @@
+'use client';
+
+import React from 'react';
+import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+import { Home, FileText, Plus, BarChart3, User, LucideIcon } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { useAuth } from '@/components/auth/AuthContext';
+
+interface NavItem {
+  href: string;
+  label: string;
+  icon: LucideIcon;
+  isAction?: boolean;
+}
+
+export function MobileNav() {
+  const pathname = usePathname();
+  const { user, role } = useAuth();
+
+  if (pathname === '/' || pathname === '/login' || pathname === '/signup' || pathname === '/unauthorized') {
+    return null;
+  }
+
+  const userRole = (user?.role || role)?.toUpperCase();
+  const isReviewer = userRole === 'REVIEWER';
+
+  const userNavItems: NavItem[] = [
+    { href: '/user/dashboard', label: 'Home', icon: Home },
+    { href: '/user/applications', label: 'Applications', icon: FileText },
+    { href: '/user/applications/new', label: 'Assess', icon: Plus, isAction: true },
+    { href: '/user/results', label: 'Report', icon: BarChart3 },
+    { href: '/user/profile', label: 'Profile', icon: User },
+  ];
+
+  const adminNavItems: NavItem[] = [
+    { href: '/admin/dashboard', label: 'Overview', icon: Home },
+    { href: '/admin/applications', label: 'Queue', icon: FileText },
+    { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
+    { href: '/admin/model-insights', label: 'Insights', icon: BarChart3 },
+    { href: '/admin/profile', label: 'Profile', icon: User },
+  ];
+
+  const navItems = isReviewer ? adminNavItems : userNavItems;
+
+  return (
+    <div className="fixed bottom-4 inset-x-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
+      <nav className="pointer-events-auto flex items-center justify-around gap-1 bg-surface/95 dark:bg-[#121416]/95 backdrop-blur-xl border border-border rounded-full px-3 py-2 shadow-2xl w-full max-w-sm transition-colors duration-200">
+        {navItems.map((item) => {
+          const isActive =
+            pathname === item.href ||
+            (item.href === '/user/results' && pathname.startsWith('/user/results'));
+          const Icon = item.icon;
+
+          if (item.isAction) {
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                aria-label={item.label}
+                className="flex items-center justify-center -my-3 group"
+              >
+                <div className="size-11 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md active:scale-95 transition-transform group-hover:scale-105">
+                  <Icon className="size-5 font-bold" />
+                </div>
+              </Link>
+            );
+          }
+
+          return (
+            <Link
+              key={item.href}
+              href={item.href}
+              className={cn(
+                'flex flex-col items-center justify-center py-1 px-3 rounded-full text-xs font-semibold transition-colors',
+                isActive
+                  ? 'text-[#472393] font-bold dark:text-foreground'
+                  : 'text-foreground-secondary hover:text-[#472393] dark:hover:text-foreground'
+              )}
+            >
+              <Icon className="size-4.5 mb-0.5" />
+              <span>{item.label}</span>
+            </Link>
+          );
+        })}
+      </nav>
+    </div>
+  );
+}
