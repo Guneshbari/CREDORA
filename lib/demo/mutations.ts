@@ -23,6 +23,7 @@ import { appendAuditEventToState } from './audit';
 import { resetDemoState, updateDemoState } from './storage';
 import type {
   CredoraDemoState,
+  DemoAssessmentRecord,
   DemoConsentRecord,
   DemoTelemetryObservation,
   DemoUserRecord,
@@ -734,6 +735,85 @@ export function acknowledgeOperationalAlertRecord(
     throw new Error(`Failed to acknowledge alert: ${alertId}`);
   }
   return updated;
+}
+
+export function saveGeneratedAssessmentRecord(
+  assessment: Omit<DemoAssessmentRecord, 'id' | 'created_at' | 'assessed_at'>,
+  options?: { isRegeneration?: boolean; actorId?: string | null; actorRole?: string }
+): DemoAssessmentRecord {
+  let saved: DemoAssessmentRecord | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const record: DemoAssessmentRecord = {
+      ...assessment,
+      id: makeDeterministicId('EVA', state.assessments.length + 9000),
+      assessed_at: nowIso,
+      created_at: nowIso,
+    };
+    saved = record;
+
+    // Update application status to reflect assessment outcome while preserving all previous assessments
+    const nextApps = state.applications.map((app) => {
+      if (app.id !== record.application_id) return app;
+      const nextStatus =
+        record.risk_level === 'INSUFFICIENT' ? 'MANUAL_REVIEW' : 'ASSESSED';
+      return {
+        ...app,
+        status: nextStatus as BackendApplicationStatus,
+        updated_at: nowIso,
+      };
+    });
+
+    const next: CredoraDemoState = {
+      ...state,
+      applications: nextApps,
+      assessments: [record, ...state.assessments],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: options?.isRegeneration ? 'ASSESSMENT_REGENERATED' : 'ASSESSMENT_GENERATED',
+        entityType: 'ASSESSMENT',
+        entityId: record.id,
+        userId: options?.actorId ?? null,
+        applicationId: record.application_id,
+        actorRole: options?.actorRole ?? 'SYSTEM',
+        outcome: record.risk_level === 'INSUFFICIENT' ? 'INSUFFICIENT_EVIDENCE' : 'SUCCESS',
+        metadata: {
+          scoring_method: record.scoringMethod,
+          risk_level: record.risk_level,
+          score: record.score,
+        },
+      },
+      nowIso
+    );
+  });
+
+  if (!saved) {
+    throw new Error('Failed to persist generated assessment record.');
+  }
+  return saved;
+}
+
+export function recordBlockedAssessmentAudit(
+  applicationId: string,
+  reason: string,
+  actorId?: string | null
+): void {
+  updateDemoState((state) =>
+    appendAuditEventToState(state, {
+      action: 'ASSESSMENT_BLOCKED',
+      entityType: 'APPLICATION',
+      entityId: applicationId,
+      userId: actorId ?? null,
+      applicationId,
+      actorRole: 'SYSTEM',
+      outcome: 'BLOCKED',
+      metadata: { reason },
+    })
+  );
 }
 
 export function resetDemoInfrastructure(actorId?: string | null): CredoraDemoState {

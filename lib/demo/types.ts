@@ -74,11 +74,47 @@ export interface DemoTelemetryObservation {
   createdAt: string;
 }
 
+export type AssessmentEligibilityStatus =
+  | 'ELIGIBLE'
+  | 'INSUFFICIENT_EVIDENCE'
+  | 'CONSENT_REQUIRED';
+
+export interface DemoFactorEvaluation {
+  id: string;
+  label: string;
+  description: string;
+  measuredValue: string;
+  numericValue: number | null;
+  unit: string;
+  contribution: number;
+  maxImpact: number;
+  evidenceStatus: 'POSITIVE' | 'NEGATIVE' | 'NEUTRAL' | 'UNAVAILABLE';
+  interpretation: string;
+}
+
+export interface DemoFinancialMetricsSnapshot {
+  totalObservedIncome: number;
+  averageWeeklyIncome: number;
+  incomeConsistency: number | null;
+  incomeVolatility: number | null;
+  activeDayRatio: number | null;
+  payoutRegularity: number | null;
+  incomeRecoveryRate: number | null;
+  obligationToIncomeRatio: number | null;
+  observedDays: number;
+  activeDays: number;
+  weeklyPayoutCount: number;
+}
+
 export interface DemoAssessmentRecord extends BackendCreditAssessmentResponse {
   isIllustrative: boolean;
   scoringMethod: 'ILLUSTRATIVE_SEED' | 'RULE_BASED_DEMO';
   disclaimer: string;
   isDemo: true;
+  eligibilityStatus?: AssessmentEligibilityStatus;
+  inputFingerprint?: string;
+  metricsSnapshot?: DemoFinancialMetricsSnapshot;
+  factorEvaluations?: DemoFactorEvaluation[];
 }
 
 export interface DemoMetadata {
