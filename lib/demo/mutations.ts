@@ -1,0 +1,741 @@
+// CREDORA Demo Store Mutations
+// Centralized state mutation utilities that update the canonical persistent store
+// and automatically record sanitized audit events.
+
+import type {
+  BackendApplicantProfileCreate,
+  BackendApplicantProfileResponse,
+  BackendApplicantProfileUpdate,
+  BackendApplicationCreate,
+  BackendApplicationResponse,
+  BackendApplicationStatus,
+  BackendApplicationUpdate,
+  BackendConsentCreate,
+  BackendConsentPreferences,
+  BackendConsentPreferencesUpdate,
+  BackendFinancialSignalCreate,
+  BackendFinancialSignalResponse,
+  BackendOperationalAlertResponse,
+  BackendReviewOutcomeCreate,
+  BackendReviewOutcomeResponse,
+} from '@/lib/api/types';
+import { appendAuditEventToState } from './audit';
+import { resetDemoState, updateDemoState } from './storage';
+import type {
+  CredoraDemoState,
+  DemoConsentRecord,
+  DemoTelemetryObservation,
+  DemoUserRecord,
+} from './types';
+
+function makeDeterministicId(prefix: string, existingCount: number): string {
+  return `${prefix}-${String(existingCount + 1001)}`;
+}
+
+// --- Session & Users ---
+
+export function setActiveSessionUser(userId: string | null): CredoraDemoState {
+  return updateDemoState((state) => {
+    const actor = userId ? state.users.find((u) => u.id === userId) : null;
+    const next: CredoraDemoState = {
+      ...state,
+      activeSessionUserId: userId,
+    };
+    return appendAuditEventToState(next, {
+      action: userId ? 'DEMO_SESSION_STARTED' : 'DEMO_SESSION_ENDED',
+      entityType: 'SESSION',
+      entityId: userId,
+      userId,
+      actorRole: actor?.role ?? 'SYSTEM',
+      outcome: 'SUCCESS',
+    });
+  });
+}
+
+export function registerDemoUser(input: {
+  name: string;
+  email: string;
+  demoPassword: string;
+  city?: string;
+}): DemoUserRecord {
+  const cleanEmail = input.email.trim().toLowerCase();
+  let createdUser: DemoUserRecord | null = null;
+
+  updateDemoState((state) => {
+    const existing = state.users.find((u) => u.email.toLowerCase() === cleanEmail);
+    if (existing) {
+      throw new Error('An account with this email address already exists.');
+    }
+
+    const nowIso = new Date().toISOString();
+    const user: DemoUserRecord = {
+      id: makeDeterministicId('USR', state.users.length),
+      email: cleanEmail,
+      name: input.name.trim(),
+      role: 'APPLICANT',
+      city: input.city?.trim() || 'Bengaluru, Karnataka',
+      demoPassword: input.demoPassword,
+      isActive: true,
+      isDemo: true,
+      createdAt: nowIso,
+      updatedAt: nowIso,
+    };
+    createdUser = user;
+
+    const next: CredoraDemoState = {
+      ...state,
+      users: [...state.users, user],
+      consentPreferences: {
+        ...state.consentPreferences,
+        [user.id]: {
+          user_id: user.id,
+          consent_benchmark: false,
+          consent_realtime: false,
+          consent_alerts: false,
+          updated_at: nowIso,
+        },
+      },
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'DEMO_USER_REGISTERED',
+        entityType: 'USER',
+        entityId: user.id,
+        userId: user.id,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: { city: user.city },
+      },
+      nowIso
+    );
+  });
+
+  if (!createdUser) {
+    throw new Error('Failed to register demo user.');
+  }
+  return createdUser;
+}
+
+// --- Applicant Profiles ---
+
+export function createApplicantProfileRecord(
+  input: BackendApplicantProfileCreate,
+  actorId?: string | null
+): BackendApplicantProfileResponse {
+  let created: BackendApplicantProfileResponse | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const userId = input.user_id || actorId || state.activeSessionUserId || 'USR-DEMO';
+    const profile: BackendApplicantProfileResponse = {
+      id: makeDeterministicId('PROF', state.applicantProfiles.length),
+      user_id: userId,
+      full_name: input.full_name ?? null,
+      phone_number: input.phone_number ?? null,
+      city: input.city ?? null,
+      gig_work_type: input.gig_work_type || input.work_type || 'GIG_WORKER',
+      work_type: input.work_type || input.gig_work_type || 'GIG_WORKER',
+      years_working: input.years_working ?? null,
+      experience_months: input.experience_months ?? null,
+      average_working_days: input.average_working_days ?? null,
+      average_working_days_per_week: input.average_working_days_per_week ?? null,
+      primary_income_source: input.primary_income_source ?? null,
+      declared_monthly_income: input.declared_monthly_income ?? null,
+      business_or_loan_purpose: input.business_or_loan_purpose || input.preferred_loan_purpose || null,
+      preferred_loan_purpose: input.preferred_loan_purpose || input.business_or_loan_purpose || null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    created = profile;
+
+    const next: CredoraDemoState = {
+      ...state,
+      applicantProfiles: [...state.applicantProfiles, profile],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'APPLICANT_PROFILE_CREATED',
+        entityType: 'APPLICANT_PROFILE',
+        entityId: profile.id,
+        userId,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+      },
+      nowIso
+    );
+  });
+
+  if (!created) {
+    throw new Error('Failed to create applicant profile.');
+  }
+  return created;
+}
+
+export function updateApplicantProfileRecord(
+  profileId: string,
+  patch: BackendApplicantProfileUpdate,
+  actorId?: string | null
+): BackendApplicantProfileResponse {
+  let updated: BackendApplicantProfileResponse | null = null;
+
+  updateDemoState((state) => {
+    const idx = state.applicantProfiles.findIndex((p) => p.id === profileId);
+    if (idx === -1) {
+      throw new Error(`Applicant profile not found: ${profileId}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const current = state.applicantProfiles[idx];
+    const nextProfile: BackendApplicantProfileResponse = {
+      ...current,
+      ...patch,
+      updated_at: nowIso,
+    };
+    updated = nextProfile;
+
+    const profiles = [...state.applicantProfiles];
+    profiles[idx] = nextProfile;
+
+    const next: CredoraDemoState = {
+      ...state,
+      applicantProfiles: profiles,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'APPLICANT_PROFILE_UPDATED',
+        entityType: 'APPLICANT_PROFILE',
+        entityId: profileId,
+        userId: actorId ?? current.user_id,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+      },
+      nowIso
+    );
+  });
+
+  if (!updated) {
+    throw new Error(`Failed to update applicant profile: ${profileId}`);
+  }
+  return updated;
+}
+
+// --- Applications ---
+
+export function createApplicationRecord(
+  input: BackendApplicationCreate,
+  actorId?: string | null
+): BackendApplicationResponse {
+  let created: BackendApplicationResponse | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const app: BackendApplicationResponse = {
+      id: makeDeterministicId('APP', state.applications.length + 8400),
+      applicant_profile_id: input.applicant_profile_id,
+      requested_loan_amount: input.requested_loan_amount,
+      loan_purpose: input.loan_purpose ?? null,
+      preferred_repayment_period: input.preferred_repayment_period ?? 12,
+      status: 'SUBMITTED',
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    created = app;
+
+    const next: CredoraDemoState = {
+      ...state,
+      applications: [app, ...state.applications],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'APPLICATION_CREATED',
+        entityType: 'APPLICATION',
+        entityId: app.id,
+        userId: actorId ?? null,
+        applicationId: app.id,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: { requested_loan_amount: app.requested_loan_amount },
+      },
+      nowIso
+    );
+  });
+
+  if (!created) {
+    throw new Error('Failed to create application.');
+  }
+  return created;
+}
+
+export function updateApplicationRecord(
+  applicationId: string,
+  patch: BackendApplicationUpdate,
+  actorId?: string | null,
+  actorRole: string = 'REVIEWER'
+): BackendApplicationResponse {
+  let updated: BackendApplicationResponse | null = null;
+
+  updateDemoState((state) => {
+    const idx = state.applications.findIndex((a) => a.id === applicationId);
+    if (idx === -1) {
+      throw new Error(`Application not found: ${applicationId}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextApp: BackendApplicationResponse = {
+      ...state.applications[idx],
+      ...patch,
+      updated_at: nowIso,
+    };
+    updated = nextApp;
+
+    const applications = [...state.applications];
+    applications[idx] = nextApp;
+
+    const next: CredoraDemoState = {
+      ...state,
+      applications,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'APPLICATION_UPDATED',
+        entityType: 'APPLICATION',
+        entityId: applicationId,
+        userId: actorId ?? null,
+        applicationId,
+        actorRole,
+        outcome: 'SUCCESS',
+      },
+      nowIso
+    );
+  });
+
+  if (!updated) {
+    throw new Error(`Failed to update application: ${applicationId}`);
+  }
+  return updated;
+}
+
+export function updateApplicationStatusRecord(
+  applicationId: string,
+  status: BackendApplicationStatus,
+  actorId?: string | null,
+  note?: string
+): BackendApplicationResponse {
+  let updated: BackendApplicationResponse | null = null;
+
+  updateDemoState((state) => {
+    const idx = state.applications.findIndex((a) => a.id === applicationId);
+    if (idx === -1) {
+      throw new Error(`Application not found: ${applicationId}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const prevStatus = state.applications[idx].status;
+    const nextApp: BackendApplicationResponse = {
+      ...state.applications[idx],
+      status,
+      updated_at: nowIso,
+    };
+    updated = nextApp;
+
+    const applications = [...state.applications];
+    applications[idx] = nextApp;
+
+    const next: CredoraDemoState = {
+      ...state,
+      applications,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'APPLICATION_STATUS_CHANGED',
+        entityType: 'APPLICATION',
+        entityId: applicationId,
+        userId: actorId ?? null,
+        applicationId,
+        actorRole: 'REVIEWER',
+        outcome: 'SUCCESS',
+        metadata: { from_status: prevStatus, to_status: status, note: note ?? null },
+      },
+      nowIso
+    );
+  });
+
+  if (!updated) {
+    throw new Error(`Failed to transition status for application: ${applicationId}`);
+  }
+  return updated;
+}
+
+// --- Consents ---
+
+export function grantConsentRecord(
+  input: BackendConsentCreate,
+  actorId?: string | null
+): DemoConsentRecord {
+  let created: DemoConsentRecord | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const record: DemoConsentRecord = {
+      id: makeDeterministicId('CNS', state.consents.length),
+      application_id: input.application_id ?? null,
+      applicant_profile_id: input.applicant_profile_id ?? null,
+      data_source: input.data_source,
+      purpose: input.purpose,
+      granted: input.granted ?? true,
+      granted_at: nowIso,
+      revoked_at: null,
+      created_at: nowIso,
+      updated_at: nowIso,
+      isDemo: true,
+    };
+    created = record;
+
+    const next: CredoraDemoState = {
+      ...state,
+      consents: [...state.consents, record],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'CONSENT_GRANTED',
+        entityType: 'CONSENT',
+        entityId: record.id,
+        userId: actorId ?? null,
+        applicationId: record.application_id,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: { data_source: record.data_source },
+      },
+      nowIso
+    );
+  });
+
+  if (!created) {
+    throw new Error('Failed to create consent record.');
+  }
+  return created;
+}
+
+export function revokeConsentRecord(
+  consentId: string,
+  actorId?: string | null
+): DemoConsentRecord {
+  let revoked: DemoConsentRecord | null = null;
+
+  updateDemoState((state) => {
+    const idx = state.consents.findIndex((c) => c.id === consentId);
+    if (idx === -1) {
+      throw new Error(`Consent record not found: ${consentId}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextRecord: DemoConsentRecord = {
+      ...state.consents[idx],
+      granted: false,
+      revoked_at: nowIso,
+      updated_at: nowIso,
+    };
+    revoked = nextRecord;
+
+    const consents = [...state.consents];
+    consents[idx] = nextRecord;
+
+    const next: CredoraDemoState = {
+      ...state,
+      consents,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'CONSENT_REVOKED',
+        entityType: 'CONSENT',
+        entityId: consentId,
+        userId: actorId ?? null,
+        applicationId: nextRecord.application_id,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: { data_source: nextRecord.data_source },
+      },
+      nowIso
+    );
+  });
+
+  if (!revoked) {
+    throw new Error(`Failed to revoke consent record: ${consentId}`);
+  }
+  return revoked;
+}
+
+export function updateConsentPreferencesRecord(
+  userId: string,
+  patch: BackendConsentPreferencesUpdate,
+  actorId?: string | null
+): BackendConsentPreferences {
+  let updated: BackendConsentPreferences | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const current = state.consentPreferences[userId] ?? {
+      user_id: userId,
+      consent_benchmark: false,
+      consent_realtime: false,
+      consent_alerts: false,
+      updated_at: nowIso,
+    };
+
+    const nextPrefs: BackendConsentPreferences = {
+      user_id: userId,
+      consent_benchmark:
+        patch.consent_benchmark ?? patch.consentBenchmark ?? current.consent_benchmark,
+      consent_realtime:
+        patch.consent_realtime ?? patch.consentRealtime ?? current.consent_realtime,
+      consent_alerts: patch.consent_alerts ?? patch.consentAlerts ?? current.consent_alerts,
+      updated_at: nowIso,
+    };
+    updated = nextPrefs;
+
+    const next: CredoraDemoState = {
+      ...state,
+      consentPreferences: {
+        ...state.consentPreferences,
+        [userId]: nextPrefs,
+      },
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'CONSENT_PREFERENCES_UPDATED',
+        entityType: 'CONSENT_PREFERENCES',
+        entityId: userId,
+        userId: actorId ?? userId,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+      },
+      nowIso
+    );
+  });
+
+  if (!updated) {
+    throw new Error('Failed to update consent preferences.');
+  }
+  return updated;
+}
+
+// --- Financial Signals & Telemetry ---
+
+export function recordFinancialSignalObservation(
+  applicationId: string,
+  input: BackendFinancialSignalCreate,
+  actorId?: string | null
+): BackendFinancialSignalResponse {
+  let created: BackendFinancialSignalResponse | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const signal: BackendFinancialSignalResponse = {
+      id: makeDeterministicId('SIG', state.financialSignals.length),
+      application_id: applicationId,
+      applicant_profile_id: input.applicant_profile_id ?? null,
+      source: input.source,
+      average_income: input.average_income ?? null,
+      median_income: input.median_income ?? null,
+      income_volatility: input.income_volatility ?? null,
+      income_trend: input.income_trend ?? null,
+      active_days: input.active_days ?? null,
+      payment_regularity: input.payment_regularity ?? null,
+      cashflow_buffer: input.cashflow_buffer ?? null,
+      existing_obligation: input.existing_obligation ?? null,
+      platform_rating: input.platform_rating ?? null,
+      repayment_reliability: input.repayment_reliability ?? null,
+      signal_metadata: input.signal_metadata,
+      telemetry_series: input.telemetry_series ?? null,
+      measurement_period_start: input.measurement_period_start ?? null,
+      measurement_period_end: input.measurement_period_end ?? null,
+      created_at: nowIso,
+    };
+    created = signal;
+
+    const next: CredoraDemoState = {
+      ...state,
+      financialSignals: [...state.financialSignals, signal],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'FINANCIAL_SIGNAL_RECORDED',
+        entityType: 'FINANCIAL_SIGNAL',
+        entityId: signal.id,
+        userId: actorId ?? null,
+        applicationId,
+        actorRole: 'APPLICANT',
+        outcome: 'SUCCESS',
+        metadata: { source: signal.source },
+      },
+      nowIso
+    );
+  });
+
+  if (!created) {
+    throw new Error('Failed to record financial signal.');
+  }
+  return created;
+}
+
+export function recordTelemetryObservation(
+  observation: Omit<DemoTelemetryObservation, 'id' | 'isDemo' | 'createdAt'>,
+  actorId?: string | null
+): DemoTelemetryObservation {
+  let created: DemoTelemetryObservation | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const record: DemoTelemetryObservation = {
+      ...observation,
+      id: makeDeterministicId('TEL', state.telemetryRecords.length),
+      isDemo: true,
+      createdAt: nowIso,
+    };
+    created = record;
+
+    const next: CredoraDemoState = {
+      ...state,
+      telemetryRecords: [...state.telemetryRecords, record],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'TELEMETRY_RECORDED',
+        entityType: 'TELEMETRY',
+        entityId: record.id,
+        userId: actorId ?? null,
+        applicationId: record.applicationId,
+        actorRole: 'SYSTEM',
+        outcome: 'SUCCESS',
+        metadata: { observed_days: record.observedDays, active_days: record.activeDays },
+      },
+      nowIso
+    );
+  });
+
+  if (!created) {
+    throw new Error('Failed to record telemetry observation.');
+  }
+  return created;
+}
+
+// --- Reviews & Operational Alerts ---
+
+export function saveReviewDecisionRecord(
+  applicationId: string,
+  input: BackendReviewOutcomeCreate,
+  actorId?: string | null
+): BackendReviewOutcomeResponse {
+  let created: BackendReviewOutcomeResponse | null = null;
+
+  updateDemoState((state) => {
+    const nowIso = new Date().toISOString();
+    const review: BackendReviewOutcomeResponse = {
+      id: makeDeterministicId('REV', state.reviews.length),
+      application_id: applicationId,
+      reviewer_id: input.reviewer_id,
+      outcome: input.outcome,
+      notes: input.notes ?? null,
+      created_at: nowIso,
+      updated_at: nowIso,
+    };
+    created = review;
+
+    const next: CredoraDemoState = {
+      ...state,
+      reviews: [...state.reviews, review],
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'REVIEW_DECISION_RECORDED',
+        entityType: 'REVIEW',
+        entityId: review.id,
+        userId: actorId ?? input.reviewer_id,
+        applicationId,
+        actorRole: 'REVIEWER',
+        outcome: review.outcome,
+      },
+      nowIso
+    );
+  });
+
+  if (!created) {
+    throw new Error('Failed to save review decision.');
+  }
+  return created;
+}
+
+export function acknowledgeOperationalAlertRecord(
+  alertId: string,
+  actorId?: string | null
+): BackendOperationalAlertResponse {
+  let updated: BackendOperationalAlertResponse | null = null;
+
+  updateDemoState((state) => {
+    const idx = state.operationalAlerts.findIndex((a) => a.id === alertId);
+    if (idx === -1) {
+      throw new Error(`Operational alert not found: ${alertId}`);
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextAlert: BackendOperationalAlertResponse = {
+      ...state.operationalAlerts[idx],
+      status: 'ACKNOWLEDGED',
+    };
+    updated = nextAlert;
+
+    const alerts = [...state.operationalAlerts];
+    alerts[idx] = nextAlert;
+
+    const next: CredoraDemoState = {
+      ...state,
+      operationalAlerts: alerts,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'OPERATIONAL_ALERT_ACKNOWLEDGED',
+        entityType: 'OPERATIONAL_ALERT',
+        entityId: alertId,
+        userId: actorId ?? null,
+        actorRole: 'REVIEWER',
+        outcome: 'SUCCESS',
+      },
+      nowIso
+    );
+  });
+
+  if (!updated) {
+    throw new Error(`Failed to acknowledge alert: ${alertId}`);
+  }
+  return updated;
+}
+
+export function resetDemoInfrastructure(actorId?: string | null): CredoraDemoState {
+  return resetDemoState(actorId ?? null);
+}
