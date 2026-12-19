@@ -444,15 +444,18 @@ export default function UserDashboardPage() {
                         value={
                           latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
                             ? Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
-                            : 0
+                            : null
                         }
+                        emptyText="N/A"
                         suffix={
                           latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null ? '%' : ''
                         }
                         pillLabel={
-                          latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
-                            ? 'Post-dip Rebound'
-                            : 'N/A (No dips)'
+                          latestAssessment.volatilityProfile.recoveryRateAfterLowIncome == null
+                            ? 'No Dips Observed'
+                            : latestAssessment.volatilityProfile.recoveryRateAfterLowIncome === 0
+                            ? '0% Recovered'
+                            : 'Post-dip Rebound'
                         }
                         pillVariant="secondary"
                         subtext="Computed from weekly payouts"

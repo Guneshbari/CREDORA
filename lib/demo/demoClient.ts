@@ -103,6 +103,7 @@ import {
 } from './selectors';
 import { computePortfolioAnalytics } from './analyticsService';
 import { canonicalDemoData } from './canonicalDemoData';
+import { resetDemoState } from './storage';
 import { ensureSimulatedTelemetryForApplication } from './telemetrySimulator';
 
 export class CredoraDemoClient {
@@ -524,9 +525,29 @@ export class CredoraDemoClient {
   ): Promise<BackendFairnessAuditResponse> {
     const model = getModelVersions().find((m) => m.id === id) ?? getModelVersions()[0];
     const subgroupField = data?.subgroup_field || 'gig_sectors';
-    const category =
-      canonicalDemoData.mlInsights.fairness.categories.find((c) => c.id === subgroupField) ??
-      canonicalDemoData.mlInsights.fairness.categories[0];
+    const category = canonicalDemoData.mlInsights.fairness.categories.find(
+      (c) => c.id === subgroupField
+    );
+
+    if (!category) {
+      return {
+        model_version_id: model.id,
+        model_name: model.model_name,
+        version: model.version,
+        evaluation_timestamp: new Date().toISOString(),
+        subgroup_field: subgroupField,
+        threshold: data?.threshold ?? 0.5,
+        sample_count: 0,
+        subgroups: {},
+        demographic_parity_ratio: null,
+        equal_opportunity_difference: null,
+        limitations_disclaimer:
+          'DEMONSTRATION ONLY: No synthetic fairness cohort data exists for the requested subgroup key.',
+        audit_notes: [
+          `Unknown subgroup_field '${subgroupField}'; available keys: ${canonicalDemoData.mlInsights.fairness.categories.map((c) => c.id).join(', ')}.`,
+        ],
+      };
+    }
 
     const subgroups: BackendFairnessAuditResponse['subgroups'] = {};
     for (const sg of category.subgroups) {
@@ -652,5 +673,26 @@ export class CredoraDemoClient {
 
   async resolveOperationalAlert(id: string): Promise<OperationalAlert> {
     return adaptOperationalAlert(acknowledgeOperationalAlertRecord(id, this.getCurrentActorId()));
+  }
+
+  // --- Demo Store Reset (preserves auth tokens & unrelated browser storage) ---
+
+  async resetDemoData(actorId?: string | null): Promise<{
+    reset: true;
+    users: number;
+    profiles: number;
+    applications: number;
+    assessments: number;
+    lastResetAt: string | null;
+  }> {
+    const nextState = resetDemoState(actorId ?? this.getCurrentActorId());
+    return {
+      reset: true,
+      users: nextState.users.length,
+      profiles: nextState.applicantProfiles.length,
+      applications: nextState.applications.length,
+      assessments: nextState.assessments.length,
+      lastResetAt: nextState.metadata.lastResetAt,
+    };
   }
 }

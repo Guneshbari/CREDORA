@@ -277,6 +277,7 @@ export default function AdminApplicationsPage() {
               className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
             >
               <option value="ALL">All Employment Sectors</option>
+              <option value="STUDENT">Student Thin-File</option>
               <option value="GIG_WORKER">Gig Economy Worker</option>
               <option value="INFORMAL_VENDOR">Informal Vendor</option>
               <option value="DAILY_WAGE">Daily Wage Worker</option>
@@ -284,7 +285,7 @@ export default function AdminApplicationsPage() {
             </select>
           </div>
 
-          {(searchQuery || statusFilter !== 'ALL' || riskFilter !== 'ALL' || employmentFilter !== 'ALL') && (
+          {(searchQuery || statusFilter !== 'ALL' || riskFilter !== 'ALL' || segmentFilter !== 'ALL' || employmentFilter !== 'ALL') && (
             <Button
               variant="ghost"
               size="sm"
@@ -292,6 +293,7 @@ export default function AdminApplicationsPage() {
                 setSearchQuery('');
                 setStatusFilter('ALL');
                 setRiskFilter('ALL');
+                setSegmentFilter('ALL');
                 setEmploymentFilter('ALL');
               }}
               className="rounded-full text-xs h-7 text-foreground-muted hover:text-foreground"
@@ -357,6 +359,7 @@ export default function AdminApplicationsPage() {
               setSearchQuery('');
               setStatusFilter('ALL');
               setRiskFilter('ALL');
+              setSegmentFilter('ALL');
               setEmploymentFilter('ALL');
             }}
             className="rounded-full text-xs mt-2"

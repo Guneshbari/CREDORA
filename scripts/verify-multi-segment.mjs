@@ -605,4 +605,38 @@ assert.ok(recalcAnanya.score !== null && recalcAnanya.score >= 300 && recalcAnan
 await api.upsertStudentProfile(origAnanyaProf);
 console.log('PASS 9: Dynamic student profile editing persists & invalidates stale assessment');
 
+// 10. M3 Regression: Fairness cohort keys return distinct datasets & unknown key returns empty
+const fairGig = await api.runFairnessAudit('MV-240', { subgroup_field: 'gig_sectors' });
+const fairGeo = await api.runFairnessAudit('MV-240', { subgroup_field: 'geography' });
+const fairInc = await api.runFairnessAudit('MV-240', { subgroup_field: 'inclusion' });
+const fairUnknown = await api.runFairnessAudit('MV-240', { subgroup_field: 'gig_work_type' });
+assert.ok(Object.keys(fairGig.subgroups).includes('Delivery'));
+assert.ok(Object.keys(fairGeo.subgroups).some((k) => k.includes('Tier 1')));
+assert.ok(Object.keys(fairInc.subgroups).some((k) => k.includes('New-to-Credit')));
+assert.notDeepEqual(Object.keys(fairGig.subgroups), Object.keys(fairGeo.subgroups));
+assert.notDeepEqual(Object.keys(fairGeo.subgroups), Object.keys(fairInc.subgroups));
+assert.equal(fairUnknown.sample_count, 0, 'Unknown subgroup key must not silently fall back to gig_sectors');
+assert.deepEqual(fairUnknown.subgroups, {});
+assert.equal(fairUnknown.demographic_parity_ratio, null);
+console.log('PASS 10: Fairness cohort keys return distinct datasets & unknown key fails explicitly');
+
+// 11. M3 Regression: Reset Demo Data restores both student & gig records cleanly and persists across reload
+await api.login({ email: 'reviewer@credora.internal', password: 'Password123!' });
+const beforeResetApps = await api.getApplications();
+const tempApp = await api.createApplication({
+  applicant_profile_id: 'PROF-9501',
+  requested_loan_amount: 18000,
+  loan_purpose: 'Temporary Reset Test',
+  preferred_repayment_period: 6,
+});
+assert.equal((await api.getApplications()).length, beforeResetApps.length + 1);
+const resetRes = await api.resetDemoData('UW-402');
+assert.equal(resetRes.reset, true);
+storageMod.clearMemoryDemoStateForTesting();
+const afterResetApps = await api.getApplications();
+assert.ok(!afterResetApps.some((a) => a.id === tempApp.id), 'Temporary app must be removed after reset');
+assert.ok(afterResetApps.some((a) => a.id === 'APP-9501'), 'Student seed app must survive reset');
+assert.ok(afterResetApps.some((a) => a.id === 'APP-8012'), 'Gig worker seed app must survive reset');
+console.log('PASS 11: Reset Demo Data restores canonical student + gig state and persists across reload');
+
 fs.rmSync(outDir, { recursive: true, force: true });

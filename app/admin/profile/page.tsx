@@ -14,7 +14,10 @@ import {
   Scale,
   Mail,
   Key,
+  RotateCcw,
+  AlertTriangle,
 } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -24,10 +27,40 @@ import { api } from '@/lib/api';
 
 export default function AdminProfilePage() {
   const { user } = useAuth();
+  const queryClient = useQueryClient();
   const [alertQueue, setAlertQueue] = useState(true);
   const [alertMonsoon, setAlertMonsoon] = useState(true);
   const [alertFairness, setAlertFairness] = useState(true);
   const [completedReviewsCount, setCompletedReviewsCount] = useState<number>(0);
+
+  // Reset Demo Data workflow state
+  const [showResetConfirm, setShowResetConfirm] = useState(false);
+  const [isResettingDemo, setIsResettingDemo] = useState(false);
+  const [resetMessage, setResetMessage] = useState<string | null>(null);
+  const [resetError, setResetError] = useState<string | null>(null);
+
+  const handleConfirmResetDemo = async () => {
+    if (isResettingDemo) return;
+    setIsResettingDemo(true);
+    setResetError(null);
+    setResetMessage(null);
+    try {
+      const summary = await api.resetDemoData(user?.id ?? null);
+      await queryClient.invalidateQueries();
+      if (user?.id) {
+        const reviews = await api.getReviewsByReviewer(user.id).catch(() => []);
+        setCompletedReviewsCount(Array.isArray(reviews) ? reviews.length : 0);
+      }
+      setShowResetConfirm(false);
+      setResetMessage(
+        `Local synthetic demo store restored (${summary.profiles} profiles, ${summary.applications} applications, ${summary.assessments} assessments). Your login session and unrelated browser storage were preserved.`
+      );
+    } catch (err: unknown) {
+      setResetError(err instanceof Error ? err.message : 'Failed to reset local demo store.');
+    } finally {
+      setIsResettingDemo(false);
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
@@ -363,7 +396,87 @@ export default function AdminProfilePage() {
         </div>
       </Card>
 
-      {/* 6. STATUTORY GOVERNANCE FOOTNOTE */}
+      {/* 6. LOCAL DEMO DATA RESET CONTROL */}
+      <Card className="p-6 bg-surface border border-amber-500/30 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-0.5">
+            <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+              <RotateCcw className="size-4 text-amber-500" />
+              Local Demo Data Management
+            </h3>
+            <p className="text-xs sm:text-sm text-foreground-secondary">
+              Restore the canonical synthetic dataset stored in browser <code className="font-mono text-xs">localStorage</code> (<code className="font-mono text-xs">credora_demo_state_v1</code>). No backend or external data is affected.
+            </p>
+          </div>
+          {!showResetConfirm && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                setResetMessage(null);
+                setResetError(null);
+                setShowResetConfirm(true);
+              }}
+              data-testid="reset-demo-data-button"
+              className="rounded-full text-xs gap-1.5 border-rose-500/40 text-rose-600 dark:text-rose-400 hover:bg-rose-500/10 cursor-pointer shrink-0"
+            >
+              <RotateCcw className="size-3.5" /> Reset Demo Data
+            </Button>
+          )}
+        </div>
+
+        {showResetConfirm && (
+          <div className="p-4 rounded-xl bg-rose-500/5 border border-rose-500/30 space-y-3">
+            <div className="flex items-start gap-2 text-xs sm:text-sm text-foreground">
+              <AlertTriangle className="size-4 text-rose-500 shrink-0 mt-0.5" />
+              <div className="space-y-1">
+                <p className="font-semibold">Confirm restoring synthetic seeded demo data?</p>
+                <p className="text-foreground-secondary text-xs">
+                  This removes all applications, edits, reviews, and assessments created during this browser session and restores both seeded <strong>Student</strong> and <strong>Gig Worker</strong> personas. Your login session, theme, and unrelated browser storage are kept intact.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={isResettingDemo}
+                onClick={() => setShowResetConfirm(false)}
+                className="rounded-full text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                disabled={isResettingDemo}
+                onClick={() => void handleConfirmResetDemo()}
+                data-testid="confirm-reset-demo-data-button"
+                className="rounded-full text-xs gap-1.5 cursor-pointer"
+              >
+                <RotateCcw className={`size-3.5 ${isResettingDemo ? 'animate-spin' : ''}`} />
+                {isResettingDemo ? 'Resetting...' : 'Confirm Reset'}
+              </Button>
+            </div>
+          </div>
+        )}
+
+        {resetMessage && (
+          <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-400">
+            {resetMessage}
+          </div>
+        )}
+        {resetError && (
+          <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-400">
+            {resetError}
+          </div>
+        )}
+      </Card>
+
+      {/* 7. STATUTORY GOVERNANCE FOOTNOTE */}
       <div className="p-4 rounded-2xl bg-surface-highlight/30 border border-border text-xs sm:text-sm text-foreground-secondary flex items-start gap-3">
         <Info className="size-4 text-foreground-secondary shrink-0 mt-0.5" />
         <div className="space-y-0.5">
