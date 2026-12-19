@@ -81,6 +81,8 @@ const selectorsMod = require(path.join(outDir, 'lib/demo/selectors.js'));
 const engineMod = require(path.join(outDir, 'lib/demo/scoringEngine.js'));
 const validationMod = require(path.join(outDir, 'lib/validation/index.js'));
 const typesMod = require(path.join(outDir, 'lib/demo/types.js'));
+const assessmentSvcMod = require(path.join(outDir, 'lib/demo/assessmentService.js'));
+const adaptersMod = require(path.join(outDir, 'lib/api/adapters.js'));
 
 // 1. Idempotent v1 -> v2 migration preserves existing records & classifies gig/informal workers properly
 const v1Seed = {
@@ -373,5 +375,213 @@ const badStu = validationMod.StudentApplicationFormSchema.safeParse({
 });
 assert.equal(badStu.success, false);
 console.log('PASS 5: Student Zod validation rejects invalid/negative inputs');
+
+// 6. M1 Regression: Expense coverage ignores non-AVAILABLE stale amounts & zero earned income stays neutral
+const staleEvd = {
+  ...baseEvd,
+  scholarshipAvailability: 'UNAVAILABLE',
+  scholarshipAmount: 240000, // stale amount MUST be ignored
+  familySupportAvailability: 'AVAILABLE',
+  familySupportAmount: 4000,
+  familySupportFrequency: 'MONTHLY',
+  internshipAvailability: 'NOT_APPLICABLE',
+  internshipAmount: 50000, // stale amount MUST be ignored
+  partTimeAvailability: 'PENDING_VERIFICATION',
+  partTimeAmount: 30000, // pending amount MUST be ignored
+  educationExpensesMonthly: 3000,
+  livingExpensesMonthly: 5000,
+  existingObligationsMonthly: 0,
+};
+const outStaleIgnored = engineMod.computeStudentDeterministicAssessment({
+  studentProfile: baseStuProfile,
+  evidence: staleEvd,
+  thinFileDeclaration: null,
+  hasActiveConsent: true,
+});
+const covStale = outStaleIgnored.factorEvaluations.find((f) => f.id === 'student_expense_coverage');
+assert.equal(covStale.numericValue, 0.5, 'Only AVAILABLE ₹4,000 family support should count against ₹8,000 outflow');
+const earnNeutral = outStaleIgnored.factorEvaluations.find((f) => f.id === 'student_earnings_continuity');
+assert.equal(earnNeutral.contribution, 0, 'Zero/unavailable earned income must not be negative');
+assert.equal(earnNeutral.evidenceStatus, 'NEUTRAL');
+
+const noAvailResourcesEvd = {
+  ...baseEvd,
+  scholarshipAvailability: 'UNAVAILABLE',
+  scholarshipAmount: 120000,
+  familySupportAvailability: 'UNAVAILABLE',
+  familySupportAmount: 10000,
+  stipendAvailability: 'NOT_APPLICABLE',
+  stipendAmount: 5000,
+  internshipAvailability: 'NOT_APPLICABLE',
+  internshipAmount: null,
+  partTimeAvailability: 'UNAVAILABLE',
+  partTimeAmount: 0,
+  otherSupportAvailability: 'NOT_APPLICABLE',
+  otherSupportAmount: null,
+  educationExpensesMonthly: 4000,
+  livingExpensesMonthly: 4000,
+  existingObligationsMonthly: 1000,
+};
+const outNoAvail = engineMod.computeStudentDeterministicAssessment({
+  studentProfile: baseStuProfile,
+  evidence: noAvailResourcesEvd,
+  thinFileDeclaration: null,
+  hasActiveConsent: true,
+});
+const covUnavail = outNoAvail.factorEvaluations.find((f) => f.id === 'student_expense_coverage');
+assert.equal(covUnavail.evidenceStatus, 'UNAVAILABLE', 'No AVAILABLE resources must be UNAVAILABLE, not negative');
+assert.equal(covUnavail.contribution, 0);
+console.log('PASS 6: Student expense coverage ignores stale non-AVAILABLE amounts & keeps missing evidence neutral');
+
+// 7. M1 Regression: Fingerprints invalidate on meaningful changes & deduplicate on identical normalized inputs
+const stuFpBase = assessmentSvcMod.buildStudentInputFingerprint({
+  application: { id: 'APP-F1', applicant_profile_id: 'PROF-F1', requested_loan_amount: 25000, loan_purpose: 'Laptop', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-F1', applicant_segment: 'STUDENT', work_type: 'STUDENT' },
+  studentProfile: baseStuProfile,
+  studentEvidence: baseEvd,
+  thinFileDeclaration: {
+    id: 'TF-F1', applicantProfileId: 'PROF-F1', thinFileStatus: 'NO_TRADITIONAL_CREDIT_HISTORY',
+    hasPriorCreditAccounts: false, creditHistoryDurationMonths: 0, priorRepaymentExperience: 'NONE',
+    evidenceSource: 'SELF_DECLARED', availabilityStatus: 'AVAILABLE',
+  },
+  consentIds: ['CNS-2', 'CNS-1'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-student-v1.0',
+});
+const stuFpSame = assessmentSvcMod.buildStudentInputFingerprint({
+  application: { id: 'APP-F1', applicant_profile_id: 'PROF-F1', requested_loan_amount: '25000', loan_purpose: ' Laptop ', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-F1', applicant_segment: 'STUDENT', work_type: 'STUDENT' },
+  studentProfile: { ...baseStuProfile },
+  studentEvidence: { ...baseEvd },
+  thinFileDeclaration: {
+    id: 'TF-F1', applicantProfileId: 'PROF-F1', thinFileStatus: 'NO_TRADITIONAL_CREDIT_HISTORY',
+    hasPriorCreditAccounts: false, creditHistoryDurationMonths: 0, priorRepaymentExperience: 'NONE',
+    evidenceSource: 'SELF_DECLARED', availabilityStatus: 'AVAILABLE',
+  },
+  consentIds: ['CNS-1', 'CNS-2'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-student-v1.0',
+});
+assert.equal(stuFpBase, stuFpSame, 'Equivalent normalized student inputs must share identical fingerprint');
+
+const stuFpProfChanged = assessmentSvcMod.buildStudentInputFingerprint({
+  application: { id: 'APP-F1', applicant_profile_id: 'PROF-F1', requested_loan_amount: 25000, loan_purpose: 'Laptop', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-F1', applicant_segment: 'STUDENT', work_type: 'STUDENT' },
+  studentProfile: { ...baseStuProfile, enrolmentStatus: 'PART_TIME' },
+  studentEvidence: baseEvd,
+  thinFileDeclaration: {
+    id: 'TF-F1', applicantProfileId: 'PROF-F1', thinFileStatus: 'NO_TRADITIONAL_CREDIT_HISTORY',
+    hasPriorCreditAccounts: false, creditHistoryDurationMonths: 0, priorRepaymentExperience: 'NONE',
+    evidenceSource: 'SELF_DECLARED', availabilityStatus: 'AVAILABLE',
+  },
+  consentIds: ['CNS-1', 'CNS-2'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-student-v1.0',
+});
+assert.notEqual(stuFpBase, stuFpProfChanged, 'Student profile change must invalidate fingerprint');
+
+const stuFpEvdChanged = assessmentSvcMod.buildStudentInputFingerprint({
+  application: { id: 'APP-F1', applicant_profile_id: 'PROF-F1', requested_loan_amount: 25000, loan_purpose: 'Laptop', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-F1', applicant_segment: 'STUDENT', work_type: 'STUDENT' },
+  studentProfile: baseStuProfile,
+  studentEvidence: { ...baseEvd, familySupportAmount: 12000 },
+  thinFileDeclaration: {
+    id: 'TF-F1', applicantProfileId: 'PROF-F1', thinFileStatus: 'NO_TRADITIONAL_CREDIT_HISTORY',
+    hasPriorCreditAccounts: false, creditHistoryDurationMonths: 0, priorRepaymentExperience: 'NONE',
+    evidenceSource: 'SELF_DECLARED', availabilityStatus: 'AVAILABLE',
+  },
+  consentIds: ['CNS-1', 'CNS-2'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-student-v1.0',
+});
+assert.notEqual(stuFpBase, stuFpEvdChanged, 'Student evidence change must invalidate fingerprint');
+
+const stuFpDeclChanged = assessmentSvcMod.buildStudentInputFingerprint({
+  application: { id: 'APP-F1', applicant_profile_id: 'PROF-F1', requested_loan_amount: 25000, loan_purpose: 'Laptop', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-F1', applicant_segment: 'STUDENT', work_type: 'STUDENT' },
+  studentProfile: baseStuProfile,
+  studentEvidence: baseEvd,
+  thinFileDeclaration: {
+    id: 'TF-F1', applicantProfileId: 'PROF-F1', thinFileStatus: 'LIMITED_CREDIT_HISTORY',
+    hasPriorCreditAccounts: true, creditHistoryDurationMonths: 6, priorRepaymentExperience: 'ON_TIME',
+    evidenceSource: 'SELF_DECLARED', availabilityStatus: 'AVAILABLE',
+  },
+  consentIds: ['CNS-1', 'CNS-2'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-student-v1.0',
+});
+assert.notEqual(stuFpBase, stuFpDeclChanged, 'ThinFileDeclaration change must invalidate fingerprint');
+
+// Gig-worker fingerprint checks
+const gigTelBase = {
+  id: 'TEL-1', observedDays: 90, activeDays: 60, workFrequencyPerWeek: 5,
+  platforms: ['Swiggy'], activeSignalGroups: ['PLATFORM'],
+  observedPeriodStart: '2026-06-01', observedPeriodEnd: '2026-08-30',
+  weeklyPayouts: [{ cycleIndex: 1, payoutTimestamp: '2026-06-08T00:00:00Z', netAmount: 6000, grossAmount: 6900, activeDays: 5, platformName: 'Swiggy' }],
+  dailyActivity: [{ date: '2026-06-01', hoursWorked: 8, isActive: true, netEarnings: 1200, grossEarnings: 1380, platformFee: 180 }],
+};
+const gigFpBase = assessmentSvcMod.buildGigInputFingerprint({
+  application: { id: 'APP-G1', applicant_profile_id: 'PROF-G1', requested_loan_amount: 30000, loan_purpose: 'Bike', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-G1', applicant_segment: 'GIG_WORKER', work_type: 'GIG_WORKER', experience_months: 18, declared_monthly_income: 28000 },
+  tenureMonths: 18,
+  signal: { id: 'SIG-1', source: 'PLATFORM', average_income: 28000, existing_obligation: 4000 },
+  telemetry: gigTelBase,
+  consentIds: ['CNS-G1'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-v1.0',
+});
+const gigFpAppChanged = assessmentSvcMod.buildGigInputFingerprint({
+  application: { id: 'APP-G1', applicant_profile_id: 'PROF-G1', requested_loan_amount: 50000, loan_purpose: 'Bike', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-G1', applicant_segment: 'GIG_WORKER', work_type: 'GIG_WORKER', experience_months: 18, declared_monthly_income: 28000 },
+  tenureMonths: 18,
+  signal: { id: 'SIG-1', source: 'PLATFORM', average_income: 28000, existing_obligation: 4000 },
+  telemetry: gigTelBase,
+  consentIds: ['CNS-G1'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-v1.0',
+});
+const gigFpTelChanged = assessmentSvcMod.buildGigInputFingerprint({
+  application: { id: 'APP-G1', applicant_profile_id: 'PROF-G1', requested_loan_amount: 30000, loan_purpose: 'Bike', preferred_repayment_period: 12, status: 'SUBMITTED' },
+  profile: { id: 'PROF-G1', applicant_segment: 'GIG_WORKER', work_type: 'GIG_WORKER', experience_months: 18, declared_monthly_income: 28000 },
+  tenureMonths: 18,
+  signal: { id: 'SIG-1', source: 'PLATFORM', average_income: 28000, existing_obligation: 4000 },
+  telemetry: { ...gigTelBase, weeklyPayouts: [{ ...gigTelBase.weeklyPayouts[0], netAmount: 4200 }] },
+  consentIds: ['CNS-G1'],
+  hasActiveConsent: true,
+  modelVersion: 'demo-v1.0',
+});
+assert.notEqual(gigFpBase, gigFpAppChanged, 'Gig application change must invalidate fingerprint');
+assert.notEqual(gigFpBase, gigFpTelChanged, 'Gig telemetry value change must invalidate fingerprint');
+console.log('PASS 7: Deterministic student & gig fingerprints invalidate on input edits and deduplicate identically');
+
+// 8. M1 Regression: Adapters never fabricate gig platform, income, rating, Aadhaar, or PAN verification
+const adaptedStu = adaptersMod.adaptAssessment({
+  id: 'EVA-STU-T',
+  application_id: 'APP-9501',
+  model_version_id: 'MV-240',
+  credit_score: 740,
+  risk_level: 'LOWER',
+  confidence: 0.85,
+  explanation: { applicant_segment: 'STUDENT', thin_file_status: 'NO_TRADITIONAL_CREDIT_HISTORY' },
+  assessed_at: '2026-09-20T00:00:00Z',
+  created_at: '2026-09-20T00:00:00Z',
+});
+assert.deepEqual(adaptedStu.volatilityProfile.gigPlatformEarnings, []);
+assert.equal(adaptedStu.volatilityProfile.averageWeeklyInflow, 0);
+assert.equal(adaptedStu.volatilityProfile.repaymentHistoryRate, 0);
+assert.equal(adaptedStu.volatilityProfile.existingObligationsMonthly, 0);
+
+const adaptedProf = adaptersMod.adaptBorrowerProfile({
+  id: 'PROF-T',
+  user_id: 'USR-T',
+  applicant_segment: 'STUDENT',
+  full_name: 'Test Student',
+  created_at: '2026-09-20T00:00:00Z',
+  updated_at: '2026-09-20T00:00:00Z',
+});
+assert.equal(adaptedProf.verifiedAadhaar, false, 'Must never fabricate verifiedAadhaar=true');
+assert.equal(adaptedProf.verifiedPAN, false, 'Must never fabricate verifiedPAN=true');
+assert.equal(adaptedProf.connectedAccountsCount, 0);
+console.log('PASS 8: Adapters never fabricate platform earnings, income, rating, Aadhaar, or PAN verification');
 
 fs.rmSync(outDir, { recursive: true, force: true });

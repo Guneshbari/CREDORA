@@ -679,24 +679,41 @@ function evaluateStudentExpenseCoverage(evidence: StudentFinancialEvidence | nul
     };
   }
 
-  const monthlyResources =
-    normalizeToMonthlyAmount(evidence.scholarshipAmount, evidence.scholarshipFrequency) +
-    normalizeToMonthlyAmount(evidence.stipendAmount, evidence.stipendFrequency) +
-    normalizeToMonthlyAmount(evidence.internshipAmount, evidence.internshipFrequency) +
-    normalizeToMonthlyAmount(evidence.partTimeAmount, evidence.partTimeFrequency) +
-    normalizeToMonthlyAmount(evidence.familySupportAmount, evidence.familySupportFrequency) +
-    normalizeToMonthlyAmount(evidence.otherSupportAmount, evidence.otherSupportFrequency);
+  const availableResourceStreams: Array<{ amount: number | null | undefined; frequency: StudentFinancialEvidence['scholarshipFrequency'] }> = [
+    ...(evidence.scholarshipAvailability === 'AVAILABLE'
+      ? [{ amount: evidence.scholarshipAmount, frequency: evidence.scholarshipFrequency }]
+      : []),
+    ...(evidence.stipendAvailability === 'AVAILABLE'
+      ? [{ amount: evidence.stipendAmount, frequency: evidence.stipendFrequency }]
+      : []),
+    ...(evidence.internshipAvailability === 'AVAILABLE'
+      ? [{ amount: evidence.internshipAmount, frequency: evidence.internshipFrequency }]
+      : []),
+    ...(evidence.partTimeAvailability === 'AVAILABLE'
+      ? [{ amount: evidence.partTimeAmount, frequency: evidence.partTimeFrequency }]
+      : []),
+    ...(evidence.familySupportAvailability === 'AVAILABLE'
+      ? [{ amount: evidence.familySupportAmount, frequency: evidence.familySupportFrequency }]
+      : []),
+    ...(evidence.otherSupportAvailability === 'AVAILABLE'
+      ? [{ amount: evidence.otherSupportAmount, frequency: evidence.otherSupportFrequency }]
+      : []),
+  ];
 
-  const eduExp = evidence.educationExpensesMonthly ?? 0;
-  const livExp = evidence.livingExpensesMonthly ?? 0;
-  const oblExp = evidence.existingObligationsMonthly ?? 0;
-  const totalOutflow = eduExp + livExp + oblExp;
+  const monthlyResources = availableResourceStreams.reduce(
+    (sum, stream) =>
+      sum +
+      (stream.amount != null && Number.isFinite(stream.amount) && stream.amount > 0
+        ? normalizeToMonthlyAmount(stream.amount, stream.frequency)
+        : 0),
+    0
+  );
 
-  if (
-    evidence.educationExpensesMonthly === null &&
-    evidence.livingExpensesMonthly === null &&
-    evidence.existingObligationsMonthly === null
-  ) {
+  const eduProvided = evidence.educationExpensesMonthly != null && Number.isFinite(evidence.educationExpensesMonthly);
+  const livProvided = evidence.livingExpensesMonthly != null && Number.isFinite(evidence.livingExpensesMonthly);
+  const oblProvided = evidence.existingObligationsMonthly != null && Number.isFinite(evidence.existingObligationsMonthly);
+
+  if (!eduProvided && !livProvided && !oblProvided) {
     return {
       id: 'student_expense_coverage',
       label: 'Expense & Obligation Coverage',
@@ -710,6 +727,27 @@ function evaluateStudentExpenseCoverage(evidence: StudentFinancialEvidence | nul
       interpretation: 'Monthly expense figures were not provided; treated neutrally.',
     };
   }
+
+  // Do not treat unavailable/missing resource evidence as ₹0 resources against declared expenses.
+  if (availableResourceStreams.length === 0) {
+    return {
+      id: 'student_expense_coverage',
+      label: 'Expense & Obligation Coverage',
+      description: 'Declared recurring resources relative to education, living expenses, and obligations.',
+      measuredValue: 'Unavailable',
+      numericValue: null,
+      unit: 'coverage ratio',
+      contribution: 0,
+      maxImpact: bounds.max,
+      evidenceStatus: 'UNAVAILABLE',
+      interpretation: 'No available declared resource streams to compare against expenses; treated neutrally.',
+    };
+  }
+
+  const eduExp = eduProvided ? Math.max(0, evidence.educationExpensesMonthly!) : 0;
+  const livExp = livProvided ? Math.max(0, evidence.livingExpensesMonthly!) : 0;
+  const oblExp = oblProvided ? Math.max(0, evidence.existingObligationsMonthly!) : 0;
+  const totalOutflow = eduExp + livExp + oblExp;
 
   if (totalOutflow === 0) {
     return {

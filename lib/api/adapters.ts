@@ -529,27 +529,31 @@ export function adaptAssessment(
     successfulRecoveryCycles?: number | string | null;
     income_frequency?: VolatilityProfile['incomeFrequency'];
     income_trend?: VolatilityProfile['incomeTrend'];
-    average_weekly_inflow?: number;
+    average_weekly_inflow?: number | null;
+    gig_platform_earnings?: VolatilityProfile['gigPlatformEarnings'] | null;
+    existing_obligations_monthly?: number | null;
   }
 
-  // Extract or synthesize VolatilityProfile safely from available metrics
+  // Extract VolatilityProfile safely from available metrics without fabricating applicant values.
   const backendVolProfile: RawVolatilityProfile =
     (backendAssessment.volatility_profile as RawVolatilityProfile | null | undefined) ||
     (explanation.volatility_profile as RawVolatilityProfile | null | undefined) ||
     {};
 
   const stability =
-    backendAssessment.income_stability != null ? Number(backendAssessment.income_stability) : 0.85;
+    backendAssessment.income_stability != null ? Number(backendAssessment.income_stability) : null;
   const volatilityIndex =
     backendVolProfile.income_volatility_index != null
       ? Number(backendVolProfile.income_volatility_index)
-      : Math.max(0, Math.min(1, 1 - stability));
+      : stability !== null
+      ? Math.max(0, Math.min(1, 1 - stability))
+      : 0;
   const repaymentHistoryRate =
     backendVolProfile.repayment_history_rate != null
       ? Number(backendVolProfile.repayment_history_rate)
       : backendAssessment.repayment_reliability != null
       ? Math.round(Number(backendAssessment.repayment_reliability) * 100)
-      : 95;
+      : 0;
 
   const recoveryRateRaw =
     backendVolProfile.recovery_rate_after_low_income !== undefined
@@ -575,25 +579,42 @@ export function adaptAssessment(
     0
   );
 
+  const applicantSegment =
+    explanation.applicant_segment === 'STUDENT' || explanation.applicant_segment === 'GIG_WORKER'
+      ? (explanation.applicant_segment as ApplicantSegment)
+      : undefined;
+
+  // Never fabricate gig-worker platform earnings, weekly income, or ratings when absent
+  // (and never attach gig-worker fallbacks to student assessments).
+  const gigPlatformEarnings =
+    applicantSegment === 'STUDENT'
+      ? []
+      : Array.isArray(backendVolProfile.gig_platform_earnings)
+      ? backendVolProfile.gig_platform_earnings
+      : [];
+
+  const averageWeeklyInflow =
+    applicantSegment === 'STUDENT'
+      ? 0
+      : backendVolProfile.average_weekly_inflow != null
+      ? Number(backendVolProfile.average_weekly_inflow)
+      : 0;
+
   const volatilityProfile: VolatilityProfile = {
     incomeFrequency: backendVolProfile.income_frequency || 'weekly',
     incomeVolatilityIndex: Number(volatilityIndex.toFixed(2)),
-    incomeTrend: backendVolProfile.income_trend || (volatilityIndex > 0.4 ? 'volatile_stable' : 'increasing'),
+    incomeTrend:
+      backendVolProfile.income_trend || (volatilityIndex > 0.4 ? 'volatile_stable' : 'stable'),
     recoveryRateAfterLowIncome,
     lowIncomePeriodsEncountered,
     successfulRecoveryCycles,
-    averageWeeklyInflow: backendVolProfile.average_weekly_inflow ?? 8400,
-    gigPlatformEarnings: [
-      {
-        platformName: 'Active Delivery Partner',
-        durationMonths: 18,
-        averageWeeklyEarnings: 8400,
-        ratingScore: 4.88,
-      },
-    ],
+    averageWeeklyInflow,
+    gigPlatformEarnings,
     repaymentHistoryRate,
     existingObligationsMonthly:
-      debtToIncome != null ? Math.round(debtToIncome * 10000) : 2000,
+      backendVolProfile.existing_obligations_monthly != null
+        ? Number(backendVolProfile.existing_obligations_monthly)
+        : 0,
     dataQualityScore:
       confidence !== null
         ? Number((confidence > 1 ? confidence / 100 : confidence).toFixed(2))
@@ -608,19 +629,21 @@ export function adaptAssessment(
   const recommendations: string[] = Array.isArray(explanation.recommendations)
     ? explanation.recommendations
     : isInsufficientEvidence
-    ? [
-        'Connect verified digital payment accounts with at least 30 days of continuous inflow history.',
-        'Ensure primary gig platform payout accounts are actively linked.',
-      ]
+    ? applicantSegment === 'STUDENT'
+      ? [
+          'Complete student enrolment details and provide at least one declared support, earnings, or expense record.',
+        ]
+      : [
+          'Connect verified digital payment accounts with at least 30 days of continuous inflow history.',
+          'Ensure primary gig platform payout accounts are actively linked.',
+        ]
+    : applicantSegment === 'STUDENT'
+    ? ['Keep declared education, support, and expense information current.']
     : [
         'Maintain current average weekly active order volume.',
         'Keep recurring platform payouts linked to primary UPI handle.',
       ];
 
-  const applicantSegment =
-    explanation.applicant_segment === 'STUDENT' || explanation.applicant_segment === 'GIG_WORKER'
-      ? (explanation.applicant_segment as ApplicantSegment)
-      : undefined;
   const thinFileStatus =
     typeof explanation.thin_file_status === 'string'
       ? (explanation.thin_file_status as ThinFileStatus)
@@ -717,10 +740,11 @@ export function adaptBorrowerProfile(
     applicantSegment,
     phone: backendProfile.phone_number || '',
     email: email || undefined,
-    city: backendProfile.city || 'National (All India)',
-    verifiedAadhaar: true,
-    verifiedPAN: true,
-    connectedAccountsCount: 1,
+    city: backendProfile.city || '',
+    // Demo store does not perform Aadhaar/PAN KYC verification or link real bank/AA accounts.
+    verifiedAadhaar: false,
+    verifiedPAN: false,
+    connectedAccountsCount: 0,
     memberSince: backendProfile.created_at,
   };
 }
