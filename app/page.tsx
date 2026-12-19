@@ -125,7 +125,7 @@ export default function HomePage() {
   const activeProfile = SIMULATION_PROFILES[selectedProfileKey];
 
   return (
-    <PageTransition className="space-y-12 sm:space-y-16 pb-12">
+    <PageTransition className="space-y-14 sm:space-y-20 pb-16">
       {/* 1. HERO SECTION (REFERENCE-BASED FINTECH HERO WITH FLOWING SILK WAVES) */}
       <section className="relative w-full bg-[#F7F8FC] dark:bg-background overflow-hidden pt-2 pb-14 sm:pb-18 transition-colors">
         {/* Subtle light-mode center illumination */}
@@ -340,13 +340,19 @@ export default function HomePage() {
           </div>
 
           {/* Profile Switcher Tabs */}
-          <div className="flex flex-wrap gap-1.5 bg-surface-highlight p-1 rounded-full border border-border">
+          <div
+            role="tablist"
+            aria-label="Simulation scenarios"
+            className="grid grid-cols-2 gap-1.5 p-1.5 rounded-2xl bg-surface-highlight border border-border w-full sm:w-auto sm:min-w-[440px] max-w-[520px]"
+          >
             {Object.entries(SIMULATION_PROFILES).map(([key, prof]) => (
               <button
                 key={key}
                 type="button"
+                role="tab"
+                aria-selected={selectedProfileKey === key}
                 onClick={() => setSelectedProfileKey(key)}
-                className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                className={`w-full min-h-9 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer inline-flex items-center justify-center text-center leading-tight sm:whitespace-nowrap ${
                   selectedProfileKey === key
                     ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                     : 'text-foreground-muted hover:text-primary hover:bg-accent'
@@ -357,8 +363,10 @@ export default function HomePage() {
             ))}
             <button
               type="button"
+              role="tab"
+              aria-selected={selectedProfileKey === 'student_thin_file'}
               onClick={() => setSelectedProfileKey('student_thin_file')}
-              className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+              className={`w-full min-h-9 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-medium transition-all cursor-pointer inline-flex items-center justify-center text-center leading-tight sm:whitespace-nowrap ${
                 selectedProfileKey === 'student_thin_file'
                   ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                   : 'text-foreground-muted hover:text-primary hover:bg-accent'

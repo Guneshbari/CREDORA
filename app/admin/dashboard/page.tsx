@@ -151,10 +151,12 @@ export default function AdminDashboardPage() {
             return {
               ...adapted,
               sectorTag:
-                profile?.gig_work_type ||
-                (adapted.purpose?.toLowerCase().includes('equipment')
-                  ? 'Micro-enterprise'
-                  : 'Urban Gig Delivery'),
+                adapted.applicantSegment === 'STUDENT' || profile?.work_type === 'STUDENT'
+                  ? 'Student Thin-File'
+                  : profile?.gig_work_type ||
+                    (adapted.purpose?.toLowerCase().includes('equipment')
+                      ? 'Micro-enterprise'
+                      : 'Gig & Platform Work'),
               triggerReason:
                 app.status === 'MANUAL_REVIEW'
                   ? 'Alternative cashflow volatility requires reviewer sign-off'
@@ -856,7 +858,7 @@ export default function AdminDashboardPage() {
 
       {/* 7. PRIORITY UNDERWRITER REVIEW QUEUE */}
       <Card id="review-queue" className="p-6 bg-surface border-border space-y-5">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-3 border-b border-border">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-3 border-b border-border">
           <div className="space-y-0.5">
             <h2 className="text-base sm:text-lg font-semibold text-foreground flex items-center gap-2">
               <UserCheck className="size-4 text-foreground-secondary" />

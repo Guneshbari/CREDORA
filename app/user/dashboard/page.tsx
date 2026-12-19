@@ -315,7 +315,7 @@ export default function UserDashboardPage() {
               <CreditScoreCard assessment={latestAssessment} />
             </div>
 
-            <div className="lg:col-span-5 flex flex-col justify-between gap-4">
+            <div className="lg:col-span-5 flex flex-col justify-start gap-4">
               <AIInsightCard
                 title={isStudent ? 'Student Assessment Summary (Demo)' : 'Cashflow Assessment Summary (Demo)'}
                 insight={dynamicInsight}

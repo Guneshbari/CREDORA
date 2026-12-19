@@ -386,35 +386,319 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
           </Card>
 
           {/* Attention Factors */}
-          <Card className="space-y-4 p-6 bg-surface border border-border">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <AlertTriangle className="size-4.5 text-foreground" />
-                <h3 className="text-sm sm:text-base font-semibold text-foreground uppercase tracking-wider">
-                  Attention Areas (To Improve)
-                </h3>
-              </div>
-              <Badge variant="outline" className="text-xs">Monitored</Badge>
-            </div>
+          {(() => {
+            type AttentionItem = {
+              id: string;
+              title: string;
+              description: string;
+              kind: 'RISK' | 'DATA_GAP' | 'NEUTRAL' | 'MONITOR' | 'ENRICH';
+              tag: string;
+              dotClass: string;
+              tagClass: string;
+            };
 
-            <ul className="space-y-3.5 text-sm text-foreground-secondary">
-              {assessment.keyAttentionFactors.length > 0 ? (
-                assessment.keyAttentionFactors.map((f) => (
-                  <li key={f.id} className="space-y-1">
-                    <div className="font-semibold text-foreground flex items-center gap-1.5">
-                      <span className="size-1.5 rounded-full bg-foreground-secondary" />
-                      <span>{f.title}</span>
-                    </div>
-                    <p className="text-foreground-secondary leading-relaxed pl-3 text-xs sm:text-sm">
-                      {f.description}
-                    </p>
-                  </li>
-                ))
-              ) : (
-                <li className="text-foreground-secondary italic text-sm">No critical attention factors identified.</li>
-              )}
-            </ul>
-          </Card>
+            const items: AttentionItem[] = [];
+            const seenTitles = new Set<string>();
+            const pushItem = (item: AttentionItem) => {
+              const key = item.title.trim().toLowerCase();
+              if (seenTitles.has(key)) return;
+              seenTitles.add(key);
+              items.push(item);
+            };
+
+            // 1. Active negative / attention factors from the assessment engine
+            assessment.keyAttentionFactors.forEach((f) => {
+              pushItem({
+                id: `risk-${f.id}`,
+                title: f.title,
+                description: f.description,
+                kind: 'RISK',
+                tag: f.impact === 'HIGH' ? 'High Impact' : f.impact === 'MEDIUM' ? 'Moderate' : 'Low Impact',
+                dotClass: f.impact === 'HIGH' ? 'bg-risk-higher' : 'bg-risk-moderate',
+                tagClass:
+                  f.impact === 'HIGH'
+                    ? 'text-risk-higher bg-risk-higher-bg border-risk-higher-border'
+                    : 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border',
+              });
+            });
+
+            // 2. Missing required signals (distinct from negative risk)
+            if (assessment.missingSignals && assessment.missingSignals.length > 0) {
+              assessment.missingSignals.forEach((sig, idx) => {
+                pushItem({
+                  id: `gap-${idx}`,
+                  title: sig,
+                  description:
+                    assessment.applicantSegment === 'STUDENT'
+                      ? 'Unavailable student record — treated as a data gap, not a negative credit signal.'
+                      : 'Missing observation window — add telemetry data to unlock a complete assessment.',
+                  kind: 'DATA_GAP',
+                  tag: 'Data Gap',
+                  dotClass: 'bg-risk-moderate',
+                  tagClass: 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border',
+                });
+              });
+            }
+
+            // 3. Neutral or lower-headroom feature contributions not already shown as risk factors
+            const positiveTitles = new Set(
+              assessment.keyPositiveFactors.map((f) => f.title.trim().toLowerCase())
+            );
+            const lowerFeatures = [...assessment.featureContributions]
+              .filter((fc) => {
+                const name = fc.displayName.trim().toLowerCase();
+                if (seenTitles.has(name)) return false;
+                if (fc.direction === 'NEGATIVE') return true;
+                if (fc.contributionValue <= 0) return true;
+                return !positiveTitles.has(name) && fc.contributionValue < 0.15;
+              })
+              .sort((a, b) => a.contributionValue - b.contributionValue)
+              .slice(0, assessment.keyAttentionFactors.length === 0 ? 3 : 2);
+
+            lowerFeatures.forEach((fc, idx) => {
+              const isNeg = fc.direction === 'NEGATIVE' && fc.contributionValue < 0;
+              const isZero = Math.abs(fc.contributionValue) < 0.005;
+              pushItem({
+                id: `fc-${fc.featureName}-${idx}`,
+                title: fc.displayName,
+                description: fc.explanationText,
+                kind: isNeg ? 'RISK' : isZero ? 'NEUTRAL' : 'MONITOR',
+                tag: isNeg ? 'Watch' : isZero ? 'Neutral' : 'Can Improve',
+                dotClass: isNeg ? 'bg-risk-moderate' : 'bg-foreground-muted',
+                tagClass: isNeg
+                  ? 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border'
+                  : 'text-foreground-secondary bg-surface-highlight border-border',
+              });
+            });
+
+            // 4. Segment-specific dynamic enrichment items grounded in actual records
+            if (assessment.applicantSegment === 'STUDENT' && studentEvidence) {
+              const hasEarnedZero =
+                (studentEvidence.partTimeAvailability === 'AVAILABLE' && studentEvidence.partTimeAmount === 0) ||
+                (studentEvidence.internshipAvailability === 'AVAILABLE' && studentEvidence.internshipAmount === 0);
+
+              if (hasEarnedZero) {
+                pushItem({
+                  id: 'stu-zero-earned',
+                  title: 'Zero Earned Income (Neutral)',
+                  description:
+                    'Declared ₹0 part-time or internship income is never penalized under the student thin-file rubric; expenses are evaluated against available support instead.',
+                  kind: 'NEUTRAL',
+                  tag: 'Not Penalized',
+                  dotClass: 'bg-foreground-muted',
+                  tagClass: 'text-foreground-secondary bg-surface-highlight border-border',
+                });
+              }
+
+              if (studentEvidence.liquidBufferAmount === null || studentEvidence.liquidBufferAmount === 0) {
+                pushItem({
+                  id: 'stu-buffer',
+                  title: 'Liquid Savings Buffer Not Declared',
+                  description:
+                    'Adding a verifiable savings or emergency buffer (if held) can strengthen expense-coverage resilience during semester transitions.',
+                  kind: 'ENRICH',
+                  tag: 'Optional',
+                  dotClass: 'bg-foreground-muted',
+                  tagClass: 'text-foreground-secondary bg-surface-highlight border-border',
+                });
+              }
+
+              if (studentEvidence.transactionEvidenceStatus !== 'AVAILABLE') {
+                pushItem({
+                  id: 'stu-txn',
+                  title: 'Transaction Evidence Unavailable',
+                  description:
+                    'Optional consented bank/UPI statement evidence is not attached. Providing it in future reviews can raise evidence confidence (absence is not penalized).',
+                  kind: 'ENRICH',
+                  tag: 'Optional',
+                  dotClass: 'bg-foreground-muted',
+                  tagClass: 'text-foreground-secondary bg-surface-highlight border-border',
+                });
+              }
+
+              if (
+                studentEvidence.scholarshipAvailability !== 'AVAILABLE' &&
+                studentEvidence.stipendAvailability !== 'AVAILABLE'
+              ) {
+                pushItem({
+                  id: 'stu-aid',
+                  title: 'Scholarship or Stipend Not Recorded',
+                  description:
+                    'If you receive a recurring scholarship or stipend, declaring it with duration details adds another steady support signal.',
+                  kind: 'ENRICH',
+                  tag: 'Optional',
+                  dotClass: 'bg-foreground-muted',
+                  tagClass: 'text-foreground-secondary bg-surface-highlight border-border',
+                });
+              }
+
+              const totalOutflow =
+                (studentEvidence.educationExpensesMonthly ?? 0) +
+                (studentEvidence.livingExpensesMonthly ?? 0) +
+                (studentEvidence.existingObligationsMonthly ?? 0);
+              if (
+                studentEvidence.existingObligationsMonthly !== null &&
+                studentEvidence.existingObligationsMonthly > 0 &&
+                totalOutflow > 0 &&
+                studentEvidence.existingObligationsMonthly / totalOutflow >= 0.35
+              ) {
+                pushItem({
+                  id: 'stu-oblig-share',
+                  title: 'Debt Obligations Share of Monthly Outflows',
+                  description: `Existing obligations (₹${studentEvidence.existingObligationsMonthly.toLocaleString('en-IN')}/mo) represent ${Math.round(
+                    (studentEvidence.existingObligationsMonthly / totalOutflow) * 100
+                  )}% of declared monthly outflows. Keeping this share low improves headroom.`,
+                  kind: 'MONITOR',
+                  tag: 'Monitor',
+                  dotClass: 'bg-risk-moderate',
+                  tagClass: 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border',
+                });
+              }
+            } else if (assessment.applicantSegment !== 'STUDENT') {
+              const vp = assessment.volatilityProfile;
+              if (vp && typeof vp.incomeVolatilityIndex === 'number' && vp.incomeVolatilityIndex >= 0.3) {
+                pushItem({
+                  id: 'gig-vol',
+                  title: 'Earnings Volatility Watch',
+                  description: `Current volatility index is ${vp.incomeVolatilityIndex.toFixed(
+                    2
+                  )}. Maintaining steadier weekly payouts across peak cycles helps improve resilience.`,
+                  kind: 'MONITOR',
+                  tag: 'Monitor',
+                  dotClass: 'bg-risk-moderate',
+                  tagClass: 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border',
+                });
+              }
+              if (vp && vp.recoveryRateAfterLowIncome !== null && vp.recoveryRateAfterLowIncome !== undefined && vp.recoveryRateAfterLowIncome < 0.7) {
+                pushItem({
+                  id: 'gig-rec',
+                  title: 'Post-Dip Recovery Pace',
+                  description: `Observed recovery after low-income weeks is ${Math.round(
+                    vp.recoveryRateAfterLowIncome * 100
+                  )}%. Faster rebound cycles strengthen the stability assessment.`,
+                  kind: 'MONITOR',
+                  tag: 'Monitor',
+                  dotClass: 'bg-risk-moderate',
+                  tagClass: 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border',
+                });
+              }
+              const estMonthlyInflow =
+                vp && typeof vp.averageWeeklyInflow === 'number' && vp.averageWeeklyInflow > 0
+                  ? vp.averageWeeklyInflow * 4.33
+                  : 0;
+              const obligRatio =
+                vp && estMonthlyInflow > 0 && typeof vp.existingObligationsMonthly === 'number'
+                  ? vp.existingObligationsMonthly / estMonthlyInflow
+                  : null;
+              if (obligRatio !== null && obligRatio >= 0.35) {
+                pushItem({
+                  id: 'gig-oblig',
+                  title: 'Obligation-to-Income Headroom',
+                  description: `Declared obligations consume ~${Math.round(
+                    obligRatio * 100
+                  )}% of estimated monthly inflows. Lowering fixed obligations directly improves score buffer.`,
+                  kind: 'MONITOR',
+                  tag: 'Monitor',
+                  dotClass: 'bg-risk-moderate',
+                  tagClass: 'text-risk-moderate bg-risk-moderate-bg border-risk-moderate-border',
+                });
+              }
+              if (items.length === 0) {
+                pushItem({
+                  id: 'gig-maintain',
+                  title: 'Maintain Continuous Payout Cadence',
+                  description:
+                    'No critical risk flags are active. Continuing regular weekly payouts and keeping existing obligations below 30% of inflows preserves this profile.',
+                  kind: 'MONITOR',
+                  tag: 'On Track',
+                  dotClass: 'bg-risk-lower',
+                  tagClass: 'text-risk-lower bg-risk-lower-bg border-risk-lower-border',
+                });
+              }
+            }
+
+            const visibleItems = items.slice(0, 5);
+            const hasRisk = assessment.keyAttentionFactors.length > 0;
+            const hasGap =
+              Boolean(assessment.isInsufficientEvidence) ||
+              Boolean(assessment.missingSignals && assessment.missingSignals.length > 0);
+            const hasMonitorOrNeutral = visibleItems.some(
+              (i) => i.kind === 'MONITOR' || i.kind === 'NEUTRAL' || i.kind === 'ENRICH'
+            );
+
+            const badgeText = hasRisk
+              ? assessment.riskLevel === 'HIGHER_ESTIMATED RISK'
+                ? 'Action Needed'
+                : 'Monitored'
+              : hasGap
+              ? 'Data Gaps'
+              : hasMonitorOrNeutral
+              ? 'To Strengthen'
+              : 'On Track';
+
+            const badgeVariant = hasRisk
+              ? assessment.riskLevel === 'HIGHER_ESTIMATED RISK'
+                ? 'riskHigher'
+                : 'riskModerate'
+              : hasGap
+              ? 'riskModerate'
+              : !hasMonitorOrNeutral
+              ? 'riskLower'
+              : 'outline';
+
+            const subtitle = hasRisk
+              ? 'Factors lowering the current score or requiring closer monitoring.'
+              : hasGap
+              ? 'Missing signals limit assessment confidence and are not penalized as negative history.'
+              : 'No critical risks flagged. Optional signals and neutral items that can strengthen this profile.';
+
+            return (
+              <Card className="space-y-4 p-6 bg-surface border border-border">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <AlertTriangle className="size-4.5 text-foreground shrink-0" />
+                    <h3 className="text-sm sm:text-base font-semibold text-foreground uppercase tracking-wider truncate">
+                      Attention Areas (To Improve)
+                    </h3>
+                  </div>
+                  <Badge variant={badgeVariant} className="text-xs shrink-0">
+                    {badgeText}
+                  </Badge>
+                </div>
+
+                <p className="text-xs text-foreground-secondary leading-relaxed">
+                  {subtitle}
+                </p>
+
+                <ul className="space-y-3.5 text-sm text-foreground-secondary">
+                  {visibleItems.length > 0 ? (
+                    visibleItems.map((item) => (
+                      <li key={item.id} className="space-y-1">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="font-semibold text-foreground flex items-center gap-1.5 min-w-0">
+                            <span className={`size-1.5 rounded-full shrink-0 ${item.dotClass}`} />
+                            <span className="truncate">{item.title}</span>
+                          </div>
+                          <span
+                            className={`inline-flex items-center rounded-full border px-2 py-0.5 text-xs font-medium shrink-0 ${item.tagClass}`}
+                          >
+                            {item.tag}
+                          </span>
+                        </div>
+                        <p className="text-foreground-secondary leading-relaxed pl-3 text-xs sm:text-sm">
+                          {item.description}
+                        </p>
+                      </li>
+                    ))
+                  ) : (
+                    <li className="text-foreground-secondary italic text-sm">
+                      All evaluated signals are currently strong with no gaps identified.
+                    </li>
+                  )}
+                </ul>
+              </Card>
+            );
+          })()}
         </div>
       </section>
 

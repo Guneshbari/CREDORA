@@ -518,8 +518,8 @@ export default function AdminAuditLogsPage() {
                         <td className="py-3 px-4">
                           <div className="font-medium text-foreground text-xs">{log.entityType}</div>
                           {log.entityId ? (
-                            <div className="text-[11px] font-mono text-foreground-muted truncate max-w-[120px]" title={log.entityId}>
-                              ID: {log.entityId.slice(0, 8)}…
+                            <div className="text-xs font-mono text-foreground-muted truncate max-w-[160px]" title={log.entityId}>
+                              ID: {log.entityId.slice(0, 12)}…
                             </div>
                           ) : (
                             <span className="text-xs text-foreground-muted">—</span>
@@ -530,8 +530,8 @@ export default function AdminAuditLogsPage() {
                         <td className="py-3 px-4">
                           {log.userId ? (
                             <div className="space-y-0.5">
-                              <div className="font-mono text-xs text-foreground truncate max-w-[120px]" title={log.userId}>
-                                {log.userId.slice(0, 8)}…
+                              <div className="font-mono text-xs text-foreground truncate max-w-[160px]" title={log.userId}>
+                                {log.userId.slice(0, 12)}…
                               </div>
                               {actorRole && (
                                 <Badge variant="outline" className="text-[9px] uppercase px-1 py-0 font-mono">
