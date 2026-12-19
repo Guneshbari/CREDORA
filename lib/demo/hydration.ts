@@ -273,7 +273,9 @@ export function buildStudentFormFromProfileData(
     consentEducation:
       activeConsentSources.has('EDUCATION') || Boolean(studentProfile && !isInsufficientPersona),
     consentFinancialSupport:
-      activeConsentSources.has('FINANCIAL_SUPPORT') || hasSupportAvailable,
+      activeConsentSources.has('FINANCIAL_SUPPORT') ||
+      hasSupportAvailable ||
+      isInsufficientPersona,
     consentEmploymentInternship:
       activeConsentSources.has('EMPLOYMENT_INTERNSHIP') || hasEarnedAvailable,
     consentAlternativeEvidence:
@@ -419,7 +421,8 @@ export function buildGigWorkerFormFromProfileData(
     tenureMonths,
     incomeFrequency,
     averageMonthlyIncome: avgIncome,
-    lowestMonthIncome,
+    lowestMonthIncome:
+      avgIncome > 0 ? Math.min(avgIncome, lowestMonthIncome) : 0,
     typicalRecoveryDays: metaRecoveryDays,
     monthlyRent: existingObligation > 0 ? Math.round(existingObligation * 0.5) : 0,
     utilityExpenses: existingObligation > 0 ? Math.round(existingObligation * 0.25) : 0,
@@ -438,7 +441,7 @@ export function buildGigWorkerFormFromProfileData(
       profile?.preferred_loan_purpose ||
       profile?.business_or_loan_purpose ||
       '',
-    consentGiven: hasPlatformConsent,
+    consentGiven: hasPlatformConsent || Boolean(latestSignal),
   };
 
   return {
