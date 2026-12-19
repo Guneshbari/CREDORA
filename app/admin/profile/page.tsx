@@ -367,16 +367,16 @@ export default function AdminProfilePage() {
             </p>
           </div>
           <Badge variant="outline" className="text-xs font-mono">
-            FIDO2 Hardware Attested
+            Local Demo Session
           </Badge>
         </div>
 
         <div className="space-y-2.5 text-xs sm:text-sm">
           <div className="p-3.5 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
             <div>
-              <span className="font-semibold text-foreground block">Digital Signing Certificate</span>
+              <span className="font-semibold text-foreground block">Local Session Integrity</span>
               <span className="text-xs text-foreground-secondary font-mono">
-                SHA-256 Fingerprint: 4F:9A:82:1C:E4:01:B7:90 • Valid till Dec 2027
+                Browser-local demo auth (no hardware key or external IdP connected)
               </span>
             </div>
             <Badge variant="secondary" className="text-xs">
@@ -388,10 +388,10 @@ export default function AdminProfilePage() {
             <div>
               <span className="font-semibold text-foreground block">Current Credit Reviewer Session</span>
               <span className="text-xs text-foreground-secondary font-mono">
-                Session ID: AUD-2026-904 • Authenticated via Hardware Key
+                Reviewer ID: {user?.id || 'UW-402'} • Browser-local demo store
               </span>
             </div>
-            <span className="text-foreground-secondary font-mono text-xs">TLS 1.3 Secure</span>
+            <span className="text-foreground-secondary font-mono text-xs">Demo Mode</span>
           </div>
         </div>
       </Card>

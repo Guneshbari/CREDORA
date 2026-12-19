@@ -46,6 +46,7 @@ export interface SignupParams {
   password: string;
   confirmPassword?: string;
   consent?: boolean;
+  applicantSegment?: 'STUDENT' | 'GIG_WORKER';
 }
 
 interface AuthContextValue {
@@ -340,6 +341,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       let password = '';
       let confirmPassword = '';
       let consent = true;
+      let applicantSegment: 'STUDENT' | 'GIG_WORKER' = 'GIG_WORKER';
 
       if (typeof paramsOrName === 'object' && paramsOrName !== null) {
         name = paramsOrName.name || '';
@@ -347,6 +349,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         password = paramsOrName.password || '';
         confirmPassword = paramsOrName.confirmPassword || paramsOrName.password || '';
         consent = paramsOrName.consent ?? true;
+        applicantSegment = paramsOrName.applicantSegment === 'STUDENT' ? 'STUDENT' : 'GIG_WORKER';
       } else {
         name = paramsOrName || '';
         email = maybeEmail || '';
@@ -387,6 +390,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           email: cleanEmail,
           password: cleanPassword,
           role: 'APPLICANT',
+          applicantSegment,
         });
 
         // Immediately authenticate with newly created account: POST /api/v1/auth/login

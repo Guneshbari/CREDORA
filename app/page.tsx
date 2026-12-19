@@ -318,7 +318,7 @@ export default function HomePage() {
                 </li>
                 <li className="flex items-start gap-2">
                   <span className="font-bold text-foreground">✓</span>
-                  <span>Human-understandable SHAP explanations empower applicant improvement.</span>
+                  <span>Human-understandable rule-based factor explanations empower applicant improvement.</span>
                 </li>
               </ul>
             </Card>
@@ -335,7 +335,7 @@ export default function HomePage() {
               Test Volatility Resilience
             </h2>
             <p className="text-sm text-foreground-muted leading-relaxed">
-              Explore how CREDORA processes real-world cashflow curves across different informal and gig sectors.
+              Explore illustrative scenarios across both gig workers and thin-file students (synthetic demo data).
             </p>
           </div>
 
@@ -344,6 +344,7 @@ export default function HomePage() {
             {Object.entries(SIMULATION_PROFILES).map(([key, prof]) => (
               <button
                 key={key}
+                type="button"
                 onClick={() => setSelectedProfileKey(key)}
                 className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   selectedProfileKey === key
@@ -354,26 +355,80 @@ export default function HomePage() {
                 {prof.role.split('(')[0].trim()}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={() => setSelectedProfileKey('student_thin_file')}
+              className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
+                selectedProfileKey === 'student_thin_file'
+                  ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
+                  : 'text-foreground-muted hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+              }`}
+            >
+              Student Thin-File
+            </button>
           </div>
         </div>
 
-        {/* Active Profile Info Banner */}
-        <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
-          <div>
-            <span className="font-semibold text-foreground text-sm">{activeProfile.role}: </span>
-            <span className="text-foreground-secondary">{activeProfile.description}</span>
+        {selectedProfileKey === 'student_thin_file' ? (
+          <div className="space-y-4">
+            <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
+              <div>
+                <span className="font-semibold text-foreground text-sm">Student Thin-File Pathway (Illustration): </span>
+                <span className="text-foreground-secondary">
+                  Evaluates academic continuity, declared support, and expense coverage without requiring gig payout telemetry or traditional bureau history.
+                </span>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-xs rounded-full">
+                Zero Earned Income = Neutral
+              </Badge>
+            </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <Card className="p-5 bg-surface border-border space-y-1.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary">Enrolment Status</span>
+                <div className="text-lg font-bold font-mono text-foreground">FULL TIME</div>
+                <span className="text-xs text-foreground-muted">Institution prestige &amp; city ignored</span>
+              </Card>
+              <Card className="p-5 bg-surface border-border space-y-1.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary">Declared Support</span>
+                <div className="text-lg font-bold font-mono text-foreground">₹15,000 / mo</div>
+                <span className="text-xs text-foreground-muted">Scholarship / family support (demo)</span>
+              </Card>
+              <Card className="p-5 bg-surface border-border space-y-1.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary">Earned Income</span>
+                <div className="text-lg font-bold font-mono text-foreground">₹0 (Neutral)</div>
+                <span className="text-xs text-foreground-muted">Never penalized if not applicable</span>
+              </Card>
+              <Card className="p-5 bg-surface border-border space-y-1.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-foreground-secondary">Bureau History</span>
+                <div className="text-lg font-bold font-mono text-foreground">None (Neutral)</div>
+                <span className="text-xs text-foreground-muted">Thin-file ≠ high risk</span>
+              </Card>
+            </div>
+            <p className="text-xs text-foreground-secondary">
+              Illustrative demo example only — deterministic rule-based scoring (`demo-student-v1.0`), not a live ML prediction, bureau score, or lending decision.
+            </p>
           </div>
-          <Badge variant="outline" className="shrink-0 text-xs rounded-full">
-            {activeProfile.positiveDriver}
-          </Badge>
-        </div>
+        ) : (
+          <>
+            {/* Active Profile Info Banner */}
+            <div className="p-4 rounded-2xl bg-surface border border-border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
+              <div>
+                <span className="font-semibold text-foreground text-sm">{activeProfile.role}: </span>
+                <span className="text-foreground-secondary">{activeProfile.description}</span>
+              </div>
+              <Badge variant="outline" className="shrink-0 text-xs rounded-full">
+                {activeProfile.positiveDriver}
+              </Badge>
+            </div>
 
-        {/* Embedded Dynamic Cashflow Chart */}
-        <CashflowVolatilityChart
-          data={activeProfile.chartData}
-          recoveryRate={activeProfile.recoveryRate}
-          title={`Cashflow Cycle Tracking • ${activeProfile.role}`}
-        />
+            {/* Embedded Dynamic Cashflow Chart */}
+            <CashflowVolatilityChart
+              data={activeProfile.chartData}
+              recoveryRate={activeProfile.recoveryRate}
+              title={`Cashflow Cycle Tracking • ${activeProfile.role}`}
+            />
+          </>
+        )}
       </section>
 
       {/* 4. METHODOLOGY PILLARS */}

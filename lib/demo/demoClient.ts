@@ -70,6 +70,7 @@ import {
   grantConsentRecord,
   recordFinancialSignalObservation,
   recordStudentEvidenceObservation,
+  resolveOperationalAlertRecord,
   revokeConsentRecord,
   saveReviewDecisionRecord,
   saveThinFileDeclarationRecord,
@@ -156,12 +157,15 @@ export class CredoraDemoClient {
     }
   }
 
-  async register(data: UserCreateRequest & { name?: string }): Promise<UserResponse> {
+  async register(
+    data: UserCreateRequest & { name?: string; applicantSegment?: 'STUDENT' | 'GIG_WORKER' }
+  ): Promise<UserResponse> {
     try {
       return registerDemoApplicant({
         name: data.name,
         email: data.email,
         password: data.password,
+        applicantSegment: data.applicantSegment,
       });
     } catch (err) {
       if (err instanceof DemoAuthError) {
@@ -672,7 +676,7 @@ export class CredoraDemoClient {
   }
 
   async resolveOperationalAlert(id: string): Promise<OperationalAlert> {
-    return adaptOperationalAlert(acknowledgeOperationalAlertRecord(id, this.getCurrentActorId()));
+    return adaptOperationalAlert(resolveOperationalAlertRecord(id, this.getCurrentActorId()));
   }
 
   // --- Demo Store Reset (preserves auth tokens & unrelated browser storage) ---

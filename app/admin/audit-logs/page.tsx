@@ -240,15 +240,15 @@ export default function AdminAuditLogsPage() {
               </h1>
               <div className="flex items-center gap-1.5 ml-2">
                 <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider bg-emerald-500/5 text-emerald-600 border-emerald-500/30">
-                  <ShieldCheck className="size-3 mr-1 inline" /> SOC 2 Immutable
+                  <ShieldCheck className="size-3 mr-1 inline" /> Append-Only Demo Log
                 </Badge>
                 <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider bg-purple-500/5 text-purple-600 border-purple-500/30">
-                  <Lock className="size-3 mr-1 inline" /> DPDP Compliant
+                  <Lock className="size-3 mr-1 inline" /> Browser-Local Store
                 </Badge>
               </div>
             </div>
             <p className="text-xs sm:text-sm text-foreground-secondary max-w-3xl">
-              Chronological immutable event ledger recording identity authentication, authorization checks, credit risk assessments, and underwriter decisions. Restricted to authorized reviewers and system administrators.
+              Chronological event log persisted in browser-local demo storage (<code className="font-mono text-xs">credora_demo_state_v1</code>), recording demo authentication, assessments, consent changes, and reviewer decisions. Not a certified SOC 2 or production compliance ledger.
             </p>
           </div>
 

@@ -171,16 +171,22 @@ export function Sidebar({ portal }: SidebarProps) {
       <div className="pt-3.5 border-t border-[rgba(15,23,42,0.07)] dark:border-border space-y-2 mt-auto select-none cursor-default">
         <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-highlight/50 dark:bg-surface-elevated border border-border/60">
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* AV / PS Initials Avatar Badge */}
+            {/* Dynamic Initials Avatar Badge */}
             <div className="size-7.5 rounded-lg bg-surface-elevated text-foreground-secondary dark:bg-surface-highlight dark:text-foreground-secondary flex items-center justify-center font-bold text-xs shrink-0 border border-border shadow-2xs">
-              {effectivePortal === 'admin' ? 'PS' : 'AV'}
+              {(() => {
+                const raw = (user?.name || '').trim();
+                if (!raw) return effectivePortal === 'admin' ? 'R' : 'A';
+                const parts = raw.split(/\s+/).filter(Boolean);
+                if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
+                return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+              })()}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-semibold text-foreground truncate">
-                {user?.name || (effectivePortal === 'admin' ? 'Priya Sharma' : 'Arjun Verma')}
+                {user?.name?.trim() || (effectivePortal === 'admin' ? 'Reviewer' : 'Applicant')}
               </span>
               <span className="text-xs text-foreground-secondary truncate">
-                {effectivePortal === 'admin' ? 'Reviewer' : 'Verified Applicant'}
+                {effectivePortal === 'admin' ? 'Reviewer' : 'Demo Applicant'}
               </span>
             </div>
           </div>

@@ -639,4 +639,60 @@ assert.ok(afterResetApps.some((a) => a.id === 'APP-9501'), 'Student seed app mus
 assert.ok(afterResetApps.some((a) => a.id === 'APP-8012'), 'Gig worker seed app must survive reset');
 console.log('PASS 11: Reset Demo Data restores canonical student + gig state and persists across reload');
 
+// 12. M4 Regression: Operational alert Acknowledge vs Resolve semantics & persistence
+await api.login({ email: 'reviewer@credora.internal', password: 'Password123!' });
+const openAlerts = await api.getOperationalAlerts({ status: 'OPEN' });
+assert.ok(openAlerts.length > 0, 'Expected at least one seeded OPEN operational alert');
+const targetAlert = openAlerts[0];
+const acked = await api.acknowledgeOperationalAlert(targetAlert.id);
+assert.equal(acked.status, 'ACKNOWLEDGED', 'Acknowledge must set status to ACKNOWLEDGED');
+const resolved = await api.resolveOperationalAlert(targetAlert.id);
+assert.equal(resolved.status, 'RESOLVED', 'Resolve must set status to RESOLVED, not ACKNOWLEDGED');
+assert.ok(resolved.resolvedAt, 'Resolve must set resolvedAt timestamp');
+storageMod.clearMemoryDemoStateForTesting();
+const reloadedAlert = await api.getOperationalAlert(targetAlert.id);
+assert.equal(reloadedAlert.status, 'RESOLVED', 'RESOLVED status must persist across reload');
+const resolvedAgain = await api.resolveOperationalAlert(targetAlert.id);
+assert.equal(resolvedAgain.status, 'RESOLVED', 'Repeated resolve must be idempotent');
+console.log('PASS 12: Operational alert ACKNOWLEDGE vs RESOLVE semantics persist cleanly');
+
+// 13. M4 Regression: Explicit signup segment persistence for both STUDENT and GIG_WORKER
+const stuReg = await api.register({
+  name: 'Kavya Nair',
+  email: 'kavya.student@example.com',
+  password: 'Password123!',
+  applicantSegment: 'STUDENT',
+});
+const stuRegProf = await api.getApplicantByUserId(stuReg.id);
+assert.equal(stuRegProf.applicant_segment, 'STUDENT', 'Student signup must persist STUDENT segment');
+assert.equal(stuRegProf.work_type, 'STUDENT');
+
+const gigReg = await api.register({
+  name: 'Dev Patel',
+  email: 'dev.gig@example.com',
+  password: 'Password123!',
+  applicantSegment: 'GIG_WORKER',
+});
+const gigRegProf = await api.getApplicantByUserId(gigReg.id);
+assert.equal(gigRegProf.applicant_segment, 'GIG_WORKER', 'Gig signup must persist GIG_WORKER segment');
+console.log('PASS 13: Signup segment selection persists for both STUDENT and GIG_WORKER');
+
+// 14. M4 Regression: Reset preserves auth token/session, theme, and unrelated storage sentinel
+storeMap.set('credora_auth_token', 'tok-keep-me');
+storeMap.set('credora_auth_session', JSON.stringify({ id: 'UW-402', role: 'REVIEWER' }));
+storeMap.set('credora-theme', 'light');
+storeMap.set('unrelated_app_sentinel', 'do-not-delete');
+
+await api.resetDemoData('UW-402');
+storageMod.clearMemoryDemoStateForTesting();
+assert.equal(storeMap.get('credora_auth_token'), 'tok-keep-me', 'Auth token must survive reset');
+assert.equal(storeMap.get('credora_auth_session'), JSON.stringify({ id: 'UW-402', role: 'REVIEWER' }), 'Auth session must survive reset');
+assert.equal(storeMap.get('credora-theme'), 'light', 'Theme setting must survive reset');
+assert.equal(storeMap.get('unrelated_app_sentinel'), 'do-not-delete', 'Unrelated localStorage key must survive reset');
+const postResetApps = await api.getApplications();
+assert.ok(postResetApps.some((a) => a.id === 'APP-9501'), 'Student seed intact after reset');
+assert.ok(postResetApps.some((a) => a.id === 'APP-8012'), 'Gig seed intact after reset');
+await assert.rejects(() => api.getApplicantByUserId(stuReg.id), 'New signup user must be cleared by reset');
+console.log('PASS 14: Reset preserves auth/theme/unrelated storage while restoring canonical dual-segment state');
+
 fs.rmSync(outDir, { recursive: true, force: true });

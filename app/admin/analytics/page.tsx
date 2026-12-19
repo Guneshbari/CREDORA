@@ -379,7 +379,7 @@ export default function AdminAnalyticsPage() {
           <div>
             <h3 className="text-sm font-semibold text-foreground flex items-center gap-2">
               <Building2 className="size-4 text-foreground-secondary" />
-              Risk Classification Distribution Across Gig Sectors
+              Risk Classification Distribution Across Portfolio Segments
             </h3>
             <p className="text-xs sm:text-sm text-foreground-secondary">
               Segmented risk volume showing proportion of Lower, Moderate, Higher, and Manual Review cases by worker cohort.
@@ -473,7 +473,7 @@ export default function AdminAnalyticsPage() {
               Longitudinal Cohort Rebound Trajectory
             </h4>
             <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-              Real-time assessments evaluate cashflow volatility and income shock metrics through the active volatility-aware LightGBM model. Longitudinal portfolio-level recovery rebound curves will populate as multi-month cyclical telemetry spans across scored cohorts.
+              Real-time assessments evaluate synthetic observations through deterministic rule-based rubrics (Gig Worker and Student Thin-File). Longitudinal portfolio-level recovery rebound curves are not yet populated in this browser-local demo.
             </p>
           </div>
         </div>

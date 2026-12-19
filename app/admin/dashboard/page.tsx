@@ -195,6 +195,15 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleResolveAlert = async (alertId: string) => {
+    try {
+      await api.resolveOperationalAlert(alertId);
+      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
+    } catch (err) {
+      console.warn('Failed to resolve alert:', err);
+    }
+  };
+
   const handleOpenReview = (item: (typeof activeQueue)[0]) => {
     setSelectedCase(item);
     setReviewNotes(item.review?.decisionNotes || '');
@@ -468,10 +477,18 @@ export default function AdminDashboardPage() {
                     </Link>
                   )}
                   <button
+                    type="button"
                     onClick={() => handleAcknowledgeAlert(alert.id)}
-                    className="text-xs font-medium text-foreground-secondary hover:text-foreground border border-border px-2 py-1 rounded-lg hover:bg-surface-highlight transition-colors"
+                    className="text-xs font-medium text-foreground-secondary hover:text-foreground border border-border px-2 py-1 rounded-lg hover:bg-surface-highlight transition-colors cursor-pointer"
                   >
                     Acknowledge
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleResolveAlert(alert.id)}
+                    className="text-xs font-medium text-emerald-700 dark:text-emerald-400 border border-emerald-500/30 px-2 py-1 rounded-lg hover:bg-emerald-500/10 transition-colors cursor-pointer"
+                  >
+                    Resolve
                   </button>
                   <span className="text-xs font-mono text-foreground-secondary">
                     {formattedTime}
@@ -751,7 +768,7 @@ export default function AdminDashboardPage() {
                 Live ML Volatility Assessment Engine
               </h3>
               <p className="text-xs sm:text-sm text-foreground-secondary">
-                Production volatility-aware LightGBM risk model (v1.0.0).
+                Deterministic rule-based demo rubrics (Gig Worker demo-v1.0 &amp; Student Thin-File demo-student-v1.0).
               </p>
             </div>
             <Badge variant="mint" className="text-xs font-mono">

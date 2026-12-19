@@ -31,6 +31,7 @@ function SignupFormContent() {
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [applicantSegment, setApplicantSegment] = useState<'GIG_WORKER' | 'STUDENT'>('GIG_WORKER');
   const [consent, setConsent] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -94,6 +95,7 @@ function SignupFormContent() {
         password,
         confirmPassword,
         consent,
+        applicantSegment,
       });
 
       setAuthStatus('success');
@@ -167,7 +169,7 @@ function SignupFormContent() {
                 </Badge>
               </div>
               <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-                Connect your gig platform streams and unlock fair, volatility-aware alternative credit evaluation.
+                Select your pathway — <strong>Student (Thin-File)</strong> or <strong>Gig Worker</strong> — for deterministic, rule-based alternative credit evaluation (demo).
               </p>
             </div>
 
@@ -180,12 +182,46 @@ function SignupFormContent() {
 
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
+                <label className="text-xs sm:text-sm font-medium text-foreground-secondary">Applicant Pathway</label>
+                <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Applicant Pathway">
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={applicantSegment === 'GIG_WORKER'}
+                    onClick={() => setApplicantSegment('GIG_WORKER')}
+                    className={cn(
+                      'px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer',
+                      applicantSegment === 'GIG_WORKER'
+                        ? 'border-[#472393] bg-[#F5F1FF] text-[#472393] dark:border-foreground dark:bg-foreground/10 dark:text-foreground'
+                        : 'border-border bg-surface-highlight/50 text-foreground-secondary hover:text-foreground'
+                    )}
+                  >
+                    Gig Worker
+                  </button>
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={applicantSegment === 'STUDENT'}
+                    onClick={() => setApplicantSegment('STUDENT')}
+                    className={cn(
+                      'px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer',
+                      applicantSegment === 'STUDENT'
+                        ? 'border-[#472393] bg-[#F5F1FF] text-[#472393] dark:border-foreground dark:bg-foreground/10 dark:text-foreground'
+                        : 'border-border bg-surface-highlight/50 text-foreground-secondary hover:text-foreground'
+                    )}
+                  >
+                    Student (Thin-File)
+                  </button>
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
                 <label className="text-xs sm:text-sm font-medium text-foreground-secondary">Full Legal Name</label>
                 <div className="relative">
                   <User className="size-4 text-foreground-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
                     type="text"
-                    placeholder="e.g. Arjun Verma"
+                    placeholder="e.g. ananya@example.com or arjun@example.com"
                     value={fullName}
                     onChange={handleInputChange(setFullName)}
                     className={cn(

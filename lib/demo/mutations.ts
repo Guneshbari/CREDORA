@@ -751,6 +751,60 @@ export function acknowledgeOperationalAlertRecord(
   return updated;
 }
 
+export function resolveOperationalAlertRecord(
+  alertId: string,
+  actorId?: string | null
+): BackendOperationalAlertResponse {
+  let updated: BackendOperationalAlertResponse | null = null;
+
+  updateDemoState((state) => {
+    const idx = state.operationalAlerts.findIndex((a) => a.id === alertId);
+    if (idx === -1) {
+      throw new Error(`Operational alert not found: ${alertId}`);
+    }
+
+    const existing = state.operationalAlerts[idx];
+    if (existing.status === 'RESOLVED') {
+      updated = existing;
+      return state;
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextAlert: BackendOperationalAlertResponse = {
+      ...existing,
+      status: 'RESOLVED',
+      resolved_at: existing.resolved_at || nowIso,
+    };
+    updated = nextAlert;
+
+    const alerts = [...state.operationalAlerts];
+    alerts[idx] = nextAlert;
+
+    const next: CredoraDemoState = {
+      ...state,
+      operationalAlerts: alerts,
+    };
+
+    return appendAuditEventToState(
+      next,
+      {
+        action: 'OPERATIONAL_ALERT_RESOLVED',
+        entityType: 'OPERATIONAL_ALERT',
+        entityId: alertId,
+        userId: actorId ?? null,
+        actorRole: 'REVIEWER',
+        outcome: 'SUCCESS',
+      },
+      nowIso
+    );
+  });
+
+  if (!updated) {
+    throw new Error(`Failed to resolve alert: ${alertId}`);
+  }
+  return updated;
+}
+
 export function saveGeneratedAssessmentRecord(
   assessment: Omit<DemoAssessmentRecord, 'id' | 'created_at' | 'assessed_at'>,
   options?: { isRegeneration?: boolean; actorId?: string | null; actorRole?: string }

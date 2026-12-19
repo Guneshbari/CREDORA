@@ -88,6 +88,7 @@ export function registerDemoApplicant(input: {
   email: string;
   password: string;
   city?: string;
+  applicantSegment?: 'STUDENT' | 'GIG_WORKER';
 }): UserResponse {
   const cleanEmail = input.email.trim().toLowerCase();
   const existing = getDemoUserByEmail(cleanEmail);
@@ -116,15 +117,17 @@ export function registerDemoApplicant(input: {
     city: input.city,
   });
 
-  // Ensure new applicant has a linked profile immediately
+  // Ensure new applicant has a linked profile immediately with explicit segment
+  const segment = input.applicantSegment === 'STUDENT' ? 'STUDENT' : 'GIG_WORKER';
   if (!getApplicantProfileByUserId(user.id)) {
     createApplicantProfileRecord(
       {
         user_id: user.id,
+        applicant_segment: segment,
         full_name: displayName,
         city: user.city,
-        gig_work_type: 'GIG_WORKER',
-        work_type: 'GIG_WORKER',
+        gig_work_type: segment === 'STUDENT' ? 'STUDENT' : 'GIG_WORKER',
+        work_type: segment === 'STUDENT' ? 'STUDENT' : 'GIG_WORKER',
       },
       user.id
     );

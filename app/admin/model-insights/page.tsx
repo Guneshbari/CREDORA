@@ -290,7 +290,7 @@ export default function AdminModelInsightsPage() {
             )}
           </div>
           <p className="text-sm sm:text-base text-foreground-secondary">
-            Model version lineage, Fairlearn diagnostic fairness evaluation, and SHAP explainability governance.
+            Model version lineage, synthetic cohort fairness illustration, and deterministic rule-factor overview.
           </p>
         </div>
 
@@ -389,7 +389,7 @@ export default function AdminModelInsightsPage() {
             <span>Audit Standard</span>
           </div>
           <span className="text-sm sm:text-base font-bold text-foreground block">
-            Fairlearn 0.97
+            Deterministic Rule Rubric (Demo)
           </span>
           <span className="text-xs text-foreground-secondary block">Statutory DPDP Target</span>
         </div>
@@ -400,7 +400,7 @@ export default function AdminModelInsightsPage() {
         <ShieldCheck className="size-4.5 text-emerald-600 dark:text-emerald-400 shrink-0 mt-0.5" />
         <div className="space-y-1">
           <span className="font-semibold text-foreground block">
-            Production Prototype ML Model Active
+            Deterministic Rule-Based Demo Rubric Active
           </span>
           <p className="text-foreground-secondary text-xs sm:text-sm leading-relaxed">
             The active demo rubric <strong className="text-foreground">{activeModel?.model_name || 'credora-deterministic-demo-rubric'}{activeModel ? ` (v${activeModel.version})` : ''}</strong> is selected for local synthetic credit assessments. Deterministic rule-based scoring and factor attributions are used for demonstration only (not a live ML model).
@@ -415,7 +415,7 @@ export default function AdminModelInsightsPage() {
             <div className="flex flex-wrap items-center gap-2.5">
               <h2 className="text-base sm:text-lg font-bold text-foreground flex items-center gap-2">
                 <Scale className="size-5 text-foreground-secondary" />
-                Fairness Audit — Fairlearn Subgroup Parity
+                Fairness Illustration — Synthetic Subgroup Comparison
               </h2>
               <Badge variant="mint" className="text-xs py-0.5 px-2.5 font-mono">
                 {activeFairness ? 'AUDITED' : fairnessLoading ? 'AUDITING' : 'READY'}
@@ -462,7 +462,7 @@ export default function AdminModelInsightsPage() {
             <div className="flex items-center justify-between font-mono">
               <span className="font-semibold text-foreground flex items-center gap-1.5">
                 <CheckCircle2 className="size-3.5 text-mint" />
-                Backend Audit Report ({activeFairness.subgroup_field})
+                Synthetic Cohort Report ({activeFairness.subgroup_field})
               </span>
               <span className="text-foreground-secondary text-xs">
                 Evaluated: {new Date(activeFairness.evaluation_timestamp).toLocaleTimeString()}
@@ -525,7 +525,7 @@ export default function AdminModelInsightsPage() {
           <div className="p-4 rounded-xl bg-surface-highlight/30 border border-border space-y-1 min-w-0">
             <span className="text-xs font-semibold text-foreground-secondary block">Evaluation Protocol</span>
             <span className="text-sm sm:text-base font-bold text-foreground block truncate">
-              Fairlearn 0.97
+              Deterministic Rule Rubric (Demo)
             </span>
             <span className="text-xs text-foreground-secondary block truncate">
               Fair Lending diagnostic protocol
@@ -620,7 +620,7 @@ export default function AdminModelInsightsPage() {
             {fairnessLoading ? (
               <div className="p-8 text-center text-sm text-foreground-secondary space-y-2">
                 <RefreshCw className="size-6 animate-spin mx-auto text-foreground-secondary" />
-                <p>Executing Fairlearn subgroup audit for {activeCategory.name} across offline benchmark records...</p>
+                <p>Loading synthetic subgroup illustration for {activeCategory.name}...</p>
               </div>
             ) : !activeFairness ? (
               <div className="p-8 rounded-2xl bg-surface-highlight/20 border border-dashed border-border text-center space-y-2">
@@ -704,7 +704,7 @@ export default function AdminModelInsightsPage() {
           <Info className="size-4.5 text-foreground-secondary shrink-0 mt-0.5" />
           <div className="space-y-1">
             <span className="font-semibold text-foreground block">
-              DPDP & Fairlearn Methodology Notice
+              Synthetic Fairness Methodology Notice
             </span>
             <p className="leading-relaxed text-foreground-secondary">
               Fairlearn audit protocols evaluate whether the volatility-aware alternative scoring model introduces disparate impact across gig sectors, geographies, or tenured cohorts. In accordance with the Digital Personal Data Protection (DPDP) Act, raw sensitive personal demographic attributes are not captured; evaluations utilize anonymized operational metadata and synthetic proxy benchmark distributions.
@@ -736,7 +736,7 @@ export default function AdminModelInsightsPage() {
             <div className="space-y-0.5">
               <h3 className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-2">
                 <BarChart2 className="size-4 text-foreground-secondary" />
-                Global Feature Importance — Model-Level SHAP Aggregation
+                Global Feature Importance — Illustrative Rule Factors (Demo)
               </h3>
               <p className="text-xs text-foreground-secondary leading-relaxed max-w-xl">
                 Illustrative cohort factor weights aggregated over the synthetic CREDORA demonstration dataset (not a live ML SHAP audit).
@@ -797,7 +797,7 @@ export default function AdminModelInsightsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
                   <span className="font-semibold text-foreground flex items-center gap-1.5">
                     <CheckCircle2 className="size-3.5 text-mint" />
-                    Backend SHAP Aggregation — {globalSHAP.model_name} v{globalSHAP.model_version}
+                    Illustrative Rule Factor Weights — {globalSHAP.model_name} v{globalSHAP.model_version}
                   </span>
                   <span className="text-foreground-secondary text-xs">
                     Computed: {new Date(globalSHAP.evaluated_at).toLocaleTimeString()}
