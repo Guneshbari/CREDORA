@@ -708,6 +708,22 @@ export function createMultiSegmentSeedBundle(): MultiSegmentSeedBundle {
       platform_rating: 4.78,
       repayment_reliability: 0.92,
       signal_metadata: { primary_platform: 'Zomato & Shadowfax', typical_recovery_days: 11, is_demo: true },
+      telemetry_series: {
+        observed_days: 90,
+        active_signal_groups: ['GIG_PLATFORM', 'CASHFLOW_BUFFER', 'PAYMENT_DISCIPLINE'],
+        weekly_payouts: Array.from({ length: 13 }, (_, i) => {
+          const base = 9000;
+          const cycleMod = ((i % 4) - 1.5) * 0.08;
+          const dipFactor = i === 4 || i === 8 ? 0.58 : 1.0;
+          const netAmount = Math.max(2500, Math.round(base * (1 + cycleMod) * dipFactor));
+          return {
+            cycle_index: i + 1,
+            net_amount: netAmount,
+            gross_amount: Math.round(netAmount * 1.15),
+            active_days: 6,
+          };
+        }),
+      },
       created_at: '2026-09-18T15:02:00.000Z',
     },
     {

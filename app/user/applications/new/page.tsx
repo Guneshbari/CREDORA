@@ -22,6 +22,10 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { ApplicationFormSchema, type ApplicationFormData } from '@/lib/validation';
+import {
+  EMPTY_GIG_FORM,
+  buildGigWorkerFormFromProfileData,
+} from '@/lib/demo/hydration';
 import { StudentApplicationWizard } from '@/components/user/StudentApplicationWizard';
 import type { ApplicantSegment } from '@/types';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -30,6 +34,7 @@ import {
   ApiError,
   type BackendApplicantProfile,
   type BackendApplication,
+  type BackendFinancialSignal,
 } from '@/lib/api';
 
 const STEPS = [
@@ -45,50 +50,72 @@ export default function NewApplicationPage() {
   const { user } = useAuth();
   const [selectedSegment, setSelectedSegment] = useState<ApplicantSegment>('GIG_WORKER');
   const [currentStep, setCurrentStep] = useState(1);
-
-  useEffect(() => {
-    let active = true;
-    if (!user?.id) return;
-    Promise.resolve().then(async () => {
-      try {
-        const prof = await api.getApplicantByUserId(user.id);
-        if (active && (prof.applicant_segment === 'STUDENT' || prof.work_type === 'STUDENT')) {
-          setSelectedSegment('STUDENT');
-        }
-      } catch {
-        // Default to GIG_WORKER if profile doesn't exist yet
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [user?.id]);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
+  const hydratedForUserRef = useRef<string | null>(null);
+  const hydratedSignalRef = useRef<BackendFinancialSignal | null>(null);
+  const [hydrationNote, setHydrationNote] = useState<string | null>(null);
   const [submissionPhase, setSubmissionPhase] = useState('');
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [createdApp, setCreatedApp] = useState<BackendApplication | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // Form State initialized with realistic defaults for a smooth test run
-  const [formData, setFormData] = useState<ApplicationFormData>({
-    fullName: user?.name || 'Arjun Verma',
-    phone: '9845128910',
-    city: 'Bengaluru',
-    employmentType: 'GIG_WORKER',
-    primaryPlatform: 'Swiggy & Urban Company',
-    tenureMonths: 18,
-    incomeFrequency: 'weekly',
-    averageMonthlyIncome: 52000,
-    lowestMonthIncome: 34000,
-    typicalRecoveryDays: 10,
-    monthlyRent: 8000,
-    utilityExpenses: 3200,
-    existingEmiObligations: 2500,
-    requestedAmount: 35000,
-    purpose: 'Two-Wheeler EV Battery Upgrade & Gear',
-    consentGiven: true,
-  });
+  // Form state initialized cleanly (no hardcoded cross-applicant defaults)
+  const [formData, setFormData] = useState<ApplicationFormData>(() => ({
+    ...EMPTY_GIG_FORM,
+    fullName: user?.name || '',
+  }));
+
+  useEffect(() => {
+    let active = true;
+    if (!user?.id || hydratedForUserRef.current === user.id) return;
+    hydratedForUserRef.current = user.id;
+    Promise.resolve().then(async () => {
+      try {
+        const prof = await api.getApplicantByUserId(user.id);
+        if (!active) return;
+        if (prof.applicant_segment === 'STUDENT' || prof.work_type === 'STUDENT') {
+          setSelectedSegment('STUDENT');
+          return;
+        }
+        const [latestSignal, apps] = await Promise.all([
+          api.getLatestFinancialSignalByProfile(prof.id).catch(() => null),
+          api.getApplications({ applicant_profile_id: prof.id }).catch(() => []),
+        ]);
+        const sortedApps = [...apps].sort((a, b) =>
+          (b.created_at || '').localeCompare(a.created_at || '')
+        );
+        const latestApp = sortedApps[0] ?? null;
+        const consents = latestApp
+          ? await api.getActiveConsentsByApplication(latestApp.id).catch(() => [])
+          : [];
+        if (!active) return;
+        hydratedSignalRef.current = latestSignal;
+        const result = buildGigWorkerFormFromProfileData({
+          userName: user.name,
+          profile: prof,
+          latestSignal,
+          latestApplication: latestApp,
+          consents,
+        });
+        setFormData(result.form);
+        if (result.hydratedFromSignal) {
+          setHydrationNote(
+            'Pre-filled from your saved synthetic gig-worker profile and platform telemetry. Review or adjust any field before submitting.'
+          );
+        } else if (result.hydratedFromProfile) {
+          setHydrationNote(
+            'Pre-filled from your saved gig-worker profile. Complete your cashflow details and consent to run an assessment.'
+          );
+        }
+      } catch {
+        // Default to clean GIG_WORKER form if profile doesn't exist yet
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.name]);
 
   const updateField = <K extends keyof ApplicationFormData>(
     field: K,
@@ -222,6 +249,7 @@ export default function NewApplicationPage() {
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 404) {
           profile = await api.createApplicant({
+            applicant_segment: 'GIG_WORKER',
             gig_work_type: formData.employmentType || 'GIG_WORKER',
             work_type: formData.employmentType || 'GIG_WORKER',
             years_working: Number((formData.tenureMonths / 12).toFixed(1)),
@@ -337,27 +365,58 @@ export default function NewApplicationPage() {
       const startDate = new Date();
       startDate.setDate(startDate.getDate() - 90);
 
+      const priorSignal = hydratedSignalRef.current;
+      const priorTs = priorSignal?.telemetry_series as
+        | { observed_days?: number; weekly_payouts?: unknown[] }
+        | null
+        | undefined;
+      const preservePriorSparseWindow = Boolean(
+        priorSignal &&
+          priorTs &&
+          typeof priorTs.observed_days === 'number' &&
+          priorTs.observed_days < 30 &&
+          priorSignal.average_income === formData.averageMonthlyIncome
+      );
+
       await api.recordFinancialSignals(activeApp.id, {
+        applicant_profile_id: profile.id,
         source: 'PLATFORM',
         average_income: formData.averageMonthlyIncome,
         median_income: Math.round(formData.averageMonthlyIncome * 0.95),
         income_volatility: Number(incomeVol.toFixed(2)),
-        income_trend: 'STABLE',
-        active_days: 72,
-        payment_regularity: 0.95,
+        income_trend: priorSignal?.income_trend || (incomeVol >= 0.3 ? 'volatile_stable' : 'stable'),
+        active_days: preservePriorSparseWindow
+          ? priorSignal?.active_days ?? 8
+          : priorSignal?.active_days ?? 72,
+        payment_regularity: preservePriorSparseWindow
+          ? priorSignal?.payment_regularity ?? 0.5
+          : priorSignal?.payment_regularity ?? 0.95,
         cashflow_buffer: Math.max(0, formData.averageMonthlyIncome - totalObligation),
         existing_obligation: totalObligation,
-        platform_rating: 4.85,
-        repayment_reliability: 0.96,
+        platform_rating: preservePriorSparseWindow
+          ? (priorSignal?.platform_rating ?? undefined)
+          : (priorSignal?.platform_rating ?? undefined),
+        repayment_reliability: preservePriorSparseWindow
+          ? (priorSignal?.repayment_reliability ?? undefined)
+          : (priorSignal?.repayment_reliability ?? 0.95),
         signal_metadata: {
           primary_platform: formData.primaryPlatform,
           income_frequency: formData.incomeFrequency,
           typical_recovery_days: formData.typicalRecoveryDays,
+          is_demo: true,
         },
-        telemetry_series: telemetrySeries,
+        telemetry_series: preservePriorSparseWindow
+          ? priorSignal?.telemetry_series ?? telemetrySeries
+          : telemetrySeries,
         measurement_period_start: startDate.toISOString(),
         measurement_period_end: cutoffDate.toISOString(),
       });
+
+      // Verify persisted financial signal linkage before running assessment
+      const persistedSignals = await api.getFinancialSignals(activeApp.id);
+      if (!persistedSignals || persistedSignals.length === 0) {
+        throw new Error('Required gig-worker financial signal could not be verified after saving.');
+      }
 
       // Step 5: Execute Credit Assessment Evaluation
       setSubmissionPhase('5/5: Executing alternative credit assessment...');
@@ -475,6 +534,12 @@ export default function NewApplicationPage() {
         <StudentApplicationWizard />
       ) : (
         <>
+        {hydrationNote && (
+          <div className="p-3.5 rounded-xl bg-surface-highlight border border-border flex items-start gap-2.5 text-xs text-foreground-secondary leading-relaxed">
+            <AlertCircle className="size-4 shrink-0 mt-0.5 text-foreground" />
+            <span>{hydrationNote}</span>
+          </div>
+        )}
       {/* 2. PROGRESS STEPPER WITH RESTRAINED MONOCHROME INDICATORS */}
       <div className="grid grid-cols-5 gap-2 pt-2">
         {STEPS.map((s) => {

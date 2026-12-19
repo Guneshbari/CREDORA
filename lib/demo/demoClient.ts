@@ -98,6 +98,9 @@ import {
   getOperationalAlerts,
   getReviewsByApplication,
   getReviewsByReviewer,
+  getLatestFinancialSignalByProfile,
+  getLatestStudentEvidenceByProfile,
+  getLatestThinFileDeclarationByProfile,
   getStudentEvidenceByApplication,
   getStudentProfileByProfileId,
   getThinFileDeclaration,
@@ -262,6 +265,24 @@ export class CredoraDemoClient {
 
   async getStudentEvidence(applicationId: string): Promise<StudentFinancialEvidence | null> {
     return getStudentEvidenceByApplication(applicationId);
+  }
+
+  async getLatestStudentEvidenceByProfile(
+    profileId: string
+  ): Promise<StudentFinancialEvidence | null> {
+    return getLatestStudentEvidenceByProfile(profileId);
+  }
+
+  async getLatestThinFileDeclarationByProfile(
+    profileId: string
+  ): Promise<ThinFileDeclaration | null> {
+    return getLatestThinFileDeclarationByProfile(profileId);
+  }
+
+  async getLatestFinancialSignalByProfile(
+    profileId: string
+  ): Promise<BackendFinancialSignal | null> {
+    return getLatestFinancialSignalByProfile(profileId);
   }
 
   async saveThinFileDeclaration(

@@ -119,6 +119,30 @@ export function getThinFileDeclaration(
   return map[applicationOrProfileId] ?? null;
 }
 
+export function getLatestStudentEvidenceByProfile(
+  profileId: string,
+  state?: CredoraDemoState
+): StudentFinancialEvidence | null {
+  const records = resolveState(state).studentEvidenceRecords ?? [];
+  const matches = records.filter((r) => r.applicantProfileId === profileId);
+  if (matches.length === 0) return null;
+  return matches.reduce((latest, cur) =>
+    (cur.updatedAt || cur.createdAt) >= (latest.updatedAt || latest.createdAt) ? cur : latest
+  );
+}
+
+export function getLatestThinFileDeclarationByProfile(
+  profileId: string,
+  state?: CredoraDemoState
+): ThinFileDeclaration | null {
+  const map = resolveState(state).thinFileDeclarations ?? {};
+  const matches = Object.values(map).filter((d) => d.applicantProfileId === profileId);
+  if (matches.length === 0) return null;
+  return matches.reduce((latest, cur) =>
+    cur.declaredAt >= latest.declaredAt ? cur : latest
+  );
+}
+
 // --- Applications ---
 
 export function getApplications(
@@ -205,6 +229,32 @@ export function getFinancialSignalsByApplication(
 ): BackendFinancialSignalResponse[] {
   return resolveState(state).financialSignals.filter(
     (s) => s.application_id === applicationId
+  );
+}
+
+export function getLatestFinancialSignalByProfile(
+  profileId: string,
+  state?: CredoraDemoState
+): BackendFinancialSignalResponse | null {
+  const matches = resolveState(state).financialSignals.filter(
+    (s) => s.applicant_profile_id === profileId
+  );
+  if (matches.length === 0) return null;
+  return matches.reduce((latest, cur) =>
+    cur.created_at >= latest.created_at ? cur : latest
+  );
+}
+
+export function getLatestTelemetryByProfile(
+  profileId: string,
+  state?: CredoraDemoState
+): DemoTelemetryObservation | null {
+  const matches = resolveState(state).telemetryRecords.filter(
+    (t) => t.applicantProfileId === profileId
+  );
+  if (matches.length === 0) return null;
+  return matches.reduce((latest, cur) =>
+    cur.createdAt >= latest.createdAt ? cur : latest
   );
 }
 

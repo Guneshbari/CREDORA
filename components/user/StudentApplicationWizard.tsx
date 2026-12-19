@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -20,12 +20,17 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
-import { api, ApiError, type BackendApplicantProfile } from '@/lib/api';
+import { api, ApiError, type BackendApplicantProfile, type BackendApplication } from '@/lib/api';
 import {
   StudentApplicationFormSchema,
   normalizeToMonthlyAmount,
   type StudentApplicationFormData,
 } from '@/lib/validation';
+import {
+  EMPTY_STUDENT_FORM,
+  buildStudentFormFromProfileData,
+  getStudentMissingEvidenceSummary,
+} from '@/lib/demo/hydration';
 import { useAuth } from '@/components/auth/AuthContext';
 import type { SupportFrequency } from '@/types';
 
@@ -37,55 +42,6 @@ const STUDENT_STEPS = [
   { id: 5, label: 'Thin-File & Consent', icon: FileCheck2 },
 ];
 
-const EMPTY_STUDENT_FORM: StudentApplicationFormData = {
-  fullName: '',
-  phone: '',
-  city: '',
-  institutionName: '',
-  institutionType: 'UNIVERSITY',
-  courseOrProgramme: '',
-  fieldOfStudy: '',
-  academicYearOrSemester: '',
-  expectedGraduationMonthYear: '',
-  enrolmentStatus: 'FULL_TIME',
-  scholarshipStatus: 'NONE',
-  scholarshipAmount: null,
-  scholarshipFrequency: 'NONE',
-  scholarshipDurationMonths: null,
-  scholarshipSource: '',
-  stipendAmount: null,
-  stipendFrequency: 'NONE',
-  stipendDurationMonths: null,
-  stipendSource: '',
-  internshipStatus: 'NONE',
-  internshipAmount: null,
-  internshipFrequency: 'NONE',
-  internshipSource: '',
-  partTimeStatus: 'NONE',
-  partTimeAmount: null,
-  partTimeFrequency: 'NONE',
-  partTimeSource: '',
-  familySupportAmount: null,
-  familySupportFrequency: 'NONE',
-  otherSupportAmount: null,
-  otherSupportFrequency: 'NONE',
-  otherSupportCategory: '',
-  educationExpensesMonthly: null,
-  livingExpensesMonthly: null,
-  existingObligationsMonthly: null,
-  liquidBufferAmount: null,
-  requestedAmount: 25000,
-  purpose: '',
-  thinFileStatus: 'NO_TRADITIONAL_CREDIT_HISTORY',
-  hasPriorCreditAccounts: false,
-  creditHistoryDurationMonths: 0,
-  priorRepaymentExperience: 'NONE',
-  consentEducation: false,
-  consentFinancialSupport: false,
-  consentEmploymentInternship: false,
-  consentAlternativeEvidence: false,
-};
-
 export function StudentApplicationWizard() {
   const router = useRouter();
   const { user } = useAuth();
@@ -96,10 +52,77 @@ export function StudentApplicationWizard() {
   }));
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isHydrating, setIsHydrating] = useState(false);
+  const [hydrationNote, setHydrationNote] = useState<string | null>(null);
+  const [isInsufficientPersona, setIsInsufficientPersona] = useState(false);
+  const [createdApp, setCreatedApp] = useState<BackendApplication | null>(null);
   const [phase, setPhase] = useState('');
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [usedSyntheticFill, setUsedSyntheticFill] = useState(false);
   const inFlightRef = useRef(false);
+  const hydratedForUserRef = useRef<string | null>(null);
+
+  const loadStudentPersonaData = useCallback(async (userId: string, userName?: string | null) => {
+    const profile = await api.getApplicantByUserId(userId).catch(() => null);
+    if (!profile) {
+      return buildStudentFormFromProfileData({ userName });
+    }
+    const [studentProfile, latestEvidence, latestDeclaration, apps] = await Promise.all([
+      api.getStudentProfile(profile.id).catch(() => null),
+      api.getLatestStudentEvidenceByProfile(profile.id).catch(() => null),
+      api.getLatestThinFileDeclarationByProfile(profile.id).catch(() => null),
+      api.getApplications({ applicant_profile_id: profile.id }).catch(() => []),
+    ]);
+    const sortedApps = [...apps].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    const latestApp = sortedApps[0] ?? null;
+    const consents = latestApp
+      ? await api.getActiveConsentsByApplication(latestApp.id).catch(() => [])
+      : [];
+
+    return buildStudentFormFromProfileData({
+      userName,
+      profile,
+      studentProfile,
+      evidence: latestEvidence,
+      thinFileDeclaration: latestDeclaration,
+      latestApplication: latestApp,
+      consents,
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!user?.id || hydratedForUserRef.current === user.id) return;
+    let active = true;
+    hydratedForUserRef.current = user.id;
+    Promise.resolve().then(async () => {
+      if (!active) return;
+      setIsHydrating(true);
+      try {
+        const result = await loadStudentPersonaData(user.id, user.name);
+        if (!active) return;
+        setForm(result.form);
+        setIsInsufficientPersona(result.isInsufficientPersona);
+        if (result.hydratedFromEvidence) {
+          setHydrationNote(
+            'Pre-filled from your saved synthetic student profile and declared evidence. You can review or edit any field before submitting.'
+          );
+        } else if (result.isInsufficientPersona) {
+          setHydrationNote(
+            'This demo persona intentionally has unavailable enrolment and financial evidence. No missing values are fabricated; submitting will record an insufficient-evidence review.'
+          );
+        } else if (result.hydratedFromProfile) {
+          setHydrationNote(
+            'Pre-filled from your saved student profile. Add your support sources, expenses, and consent to complete an assessment.'
+          );
+        }
+      } finally {
+        if (active) setIsHydrating(false);
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.name, loadStudentPersonaData]);
 
   const update = <K extends keyof StudentApplicationFormData>(
     key: K,
@@ -115,9 +138,24 @@ export function StudentApplicationWizard() {
     }
   };
 
-  const handleFillSyntheticDemo = () => {
-    setUsedSyntheticFill(true);
+  const handleFillSyntheticDemo = async () => {
     setErrors({});
+    setSubmitError(null);
+    if (user?.id) {
+      const result = await loadStudentPersonaData(user.id, user.name);
+      if (result.hydratedFromEvidence || result.isInsufficientPersona) {
+        setUsedSyntheticFill(true);
+        setForm(result.form);
+        setIsInsufficientPersona(result.isInsufficientPersona);
+        setHydrationNote(
+          result.isInsufficientPersona
+            ? 'Reloaded this demo persona’s authentic insufficient-evidence state (no missing evidence fabricated).'
+            : 'Reloaded synthetic demonstration values for this student profile. Edit any field to test score sensitivity.'
+        );
+        return;
+      }
+    }
+    setUsedSyntheticFill(true);
     setForm({
       ...EMPTY_STUDENT_FORM,
       fullName: user?.name || 'Ananya Iyer',
@@ -162,6 +200,9 @@ export function StudentApplicationWizard() {
       consentEmploymentInternship: false,
       consentAlternativeEvidence: true,
     });
+    setHydrationNote(
+      'Filled with fictional synthetic demonstration data. Adjust any amount to observe dynamic scoring changes.'
+    );
   };
 
   const validateStep = (s: number): boolean => {
@@ -207,6 +248,14 @@ export function StudentApplicationWizard() {
       return;
     }
 
+    const missingSummary = getStudentMissingEvidenceSummary(form);
+    if (!isInsufficientPersona && missingSummary.length > 0) {
+      setSubmitError(
+        `Before running an assessment, please resolve: ${missingSummary.join(' ')}`
+      );
+      return;
+    }
+
     inFlightRef.current = true;
     setIsSubmitting(true);
     setSubmitError(null);
@@ -216,6 +265,15 @@ export function StudentApplicationWizard() {
       let profile: BackendApplicantProfile;
       try {
         profile = await api.getApplicantByUserId(user.id);
+        await api.updateApplicantProfile(profile.id, {
+          applicant_segment: 'STUDENT',
+          full_name: form.fullName,
+          phone_number: form.phone,
+          city: form.city,
+          work_type: 'STUDENT',
+          gig_work_type: `Student — ${form.courseOrProgramme}`,
+          preferred_loan_purpose: form.purpose,
+        });
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 404) {
           profile = await api.createApplicant({
@@ -248,55 +306,66 @@ export function StudentApplicationWizard() {
       });
 
       setPhase('2/4: Registering application & granular consents...');
-      const createdApp = await api.createApplication({
-        applicant_profile_id: profile.id,
-        requested_loan_amount: form.requestedAmount,
-        loan_purpose: form.purpose,
-        preferred_repayment_period: 12,
-      });
+      let activeApp = createdApp;
+      if (!activeApp) {
+        activeApp = await api.createApplication({
+          applicant_profile_id: profile.id,
+          requested_loan_amount: form.requestedAmount,
+          loan_purpose: form.purpose,
+          preferred_repayment_period: 12,
+        });
+        setCreatedApp(activeApp);
+      }
+
+      const grantConsentSafe = async (
+        dataSource: 'EDUCATION' | 'FINANCIAL_SUPPORT' | 'EMPLOYMENT_INTERNSHIP' | 'ALTERNATIVE_EVIDENCE',
+        purpose: string
+      ) => {
+        try {
+          await api.createConsent({
+            application_id: activeApp.id,
+            applicant_profile_id: profile.id,
+            data_source: dataSource,
+            purpose,
+            granted: true,
+          });
+        } catch (consentErr: unknown) {
+          if (!(consentErr instanceof ApiError && consentErr.status === 409)) {
+            throw consentErr;
+          }
+        }
+      };
 
       if (form.consentEducation) {
-        await api.createConsent({
-          application_id: createdApp.id,
-          applicant_profile_id: profile.id,
-          data_source: 'EDUCATION',
-          purpose: 'Student enrolment and programme continuity demonstration',
-          granted: true,
-        });
+        await grantConsentSafe(
+          'EDUCATION',
+          'Student enrolment and programme continuity demonstration'
+        );
       }
       if (form.consentFinancialSupport) {
-        await api.createConsent({
-          application_id: createdApp.id,
-          applicant_profile_id: profile.id,
-          data_source: 'FINANCIAL_SUPPORT',
-          purpose: 'Scholarship, stipend, and declared external support demonstration',
-          granted: true,
-        });
+        await grantConsentSafe(
+          'FINANCIAL_SUPPORT',
+          'Scholarship, stipend, and declared external support demonstration'
+        );
       }
       if (form.consentEmploymentInternship) {
-        await api.createConsent({
-          application_id: createdApp.id,
-          applicant_profile_id: profile.id,
-          data_source: 'EMPLOYMENT_INTERNSHIP',
-          purpose: 'Optional internship and part-time earnings demonstration',
-          granted: true,
-        });
+        await grantConsentSafe(
+          'EMPLOYMENT_INTERNSHIP',
+          'Optional internship and part-time earnings demonstration'
+        );
       }
       if (form.consentAlternativeEvidence) {
-        await api.createConsent({
-          application_id: createdApp.id,
-          applicant_profile_id: profile.id,
-          data_source: 'ALTERNATIVE_EVIDENCE',
-          purpose: 'Optional thin-file and liquidity buffer demonstration',
-          granted: true,
-        });
+        await grantConsentSafe(
+          'ALTERNATIVE_EVIDENCE',
+          'Optional thin-file and liquidity buffer demonstration'
+        );
       }
 
       setPhase('3/4: Recording student support & thin-file evidence...');
       const provenance = usedSyntheticFill ? 'SYNTHETIC_DEMO' : 'SELF_DECLARED';
 
       await api.recordStudentEvidence({
-        applicationId: createdApp.id,
+        applicationId: activeApp.id,
         applicantProfileId: profile.id,
         scholarshipAmount: form.scholarshipAmount,
         scholarshipFrequency: form.scholarshipFrequency,
@@ -361,19 +430,28 @@ export function StudentApplicationWizard() {
       });
 
       await api.saveThinFileDeclaration({
-        applicationId: createdApp.id,
+        applicationId: activeApp.id,
         applicantProfileId: profile.id,
         thinFileStatus: form.thinFileStatus,
         hasPriorCreditAccounts: form.hasPriorCreditAccounts,
         creditHistoryDurationMonths: form.creditHistoryDurationMonths,
         priorRepaymentExperience: form.priorRepaymentExperience,
         evidenceSource: provenance,
-        availabilityStatus: 'AVAILABLE',
+        availabilityStatus: isInsufficientPersona ? 'UNAVAILABLE' : 'AVAILABLE',
       });
 
+      // Verify persisted linkage before running assessment
+      const [persistedEvidence, persistedDeclaration] = await Promise.all([
+        api.getStudentEvidence(activeApp.id),
+        api.getThinFileDeclaration(activeApp.id),
+      ]);
+      if (!persistedEvidence || !persistedDeclaration) {
+        throw new Error('Required student evidence records could not be verified after saving.');
+      }
+
       setPhase('4/4: Running deterministic student rule evaluation...');
-      await api.triggerAssessment(createdApp.id);
-      router.push(`/user/results/${createdApp.id}`);
+      await api.triggerAssessment(activeApp.id);
+      router.push(`/user/results/${activeApp.id}`);
     } catch (err: unknown) {
       inFlightRef.current = false;
       setIsSubmitting(false);
@@ -415,10 +493,17 @@ export function StudentApplicationWizard() {
         <Badge variant="outline" className="text-xs font-mono">
           Student Thin-File Pathway • Step {step} of 5
         </Badge>
-        <Button type="button" variant="outline" size="sm" onClick={handleFillSyntheticDemo} className="text-xs rounded-full">
-          Fill Synthetic Student Demo
+        <Button type="button" variant="outline" size="sm" onClick={() => void handleFillSyntheticDemo()} className="text-xs rounded-full">
+          {isHydrating ? 'Loading Profile...' : 'Reload Synthetic Student Demo'}
         </Button>
       </div>
+
+      {hydrationNote && (
+        <div className="p-3.5 rounded-xl bg-surface-highlight border border-border flex items-start gap-2.5 text-xs text-foreground-secondary leading-relaxed">
+          <Info className="size-4 shrink-0 mt-0.5 text-foreground" />
+          <span>{hydrationNote}</span>
+        </div>
+      )}
 
       {usedSyntheticFill && (
         <div className="p-3 rounded-xl bg-surface-highlight border border-border text-xs text-foreground-secondary flex items-center gap-2">

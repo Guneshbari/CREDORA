@@ -563,10 +563,14 @@ export function recordFinancialSignalObservation(
 
   updateDemoState((state) => {
     const nowIso = new Date().toISOString();
+    const existingIdx = state.financialSignals.findIndex(
+      (s) => s.application_id === applicationId && s.source === input.source
+    );
+    const existing = existingIdx >= 0 ? state.financialSignals[existingIdx] : null;
     const signal: BackendFinancialSignalResponse = {
-      id: makeDeterministicId('SIG', state.financialSignals.length),
+      id: existing ? existing.id : makeDeterministicId('SIG', state.financialSignals.length),
       application_id: applicationId,
-      applicant_profile_id: input.applicant_profile_id ?? null,
+      applicant_profile_id: input.applicant_profile_id ?? existing?.applicant_profile_id ?? null,
       source: input.source,
       average_income: input.average_income ?? null,
       median_income: input.median_income ?? null,
@@ -586,9 +590,14 @@ export function recordFinancialSignalObservation(
     };
     created = signal;
 
+    const financialSignals =
+      existingIdx >= 0
+        ? state.financialSignals.map((s, idx) => (idx === existingIdx ? signal : s))
+        : [...state.financialSignals, signal];
+
     const next: CredoraDemoState = {
       ...state,
-      financialSignals: [...state.financialSignals, signal],
+      financialSignals,
     };
 
     return appendAuditEventToState(
@@ -996,17 +1005,25 @@ export function recordStudentEvidenceObservation(
 
   updateDemoState((state) => {
     const nowIso = new Date().toISOString();
+    const records = state.studentEvidenceRecords || [];
+    const existingIdx = records.findIndex((r) => r.applicationId === evidence.applicationId);
+    const existing = existingIdx >= 0 ? records[existingIdx] : null;
     const record: StudentFinancialEvidence = {
       ...evidence,
-      id: makeDeterministicId('SEVD', (state.studentEvidenceRecords || []).length + 9500),
-      createdAt: nowIso,
+      id: existing ? existing.id : makeDeterministicId('SEVD', records.length + 9500),
+      createdAt: existing ? existing.createdAt : nowIso,
       updatedAt: nowIso,
     };
     saved = record;
 
+    const nextRecords =
+      existingIdx >= 0
+        ? records.map((r, idx) => (idx === existingIdx ? record : r))
+        : [...records, record];
+
     const next: CredoraDemoState = {
       ...state,
-      studentEvidenceRecords: [...(state.studentEvidenceRecords || []), record],
+      studentEvidenceRecords: nextRecords,
     };
 
     return appendAuditEventToState(

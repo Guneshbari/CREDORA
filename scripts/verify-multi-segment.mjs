@@ -22,6 +22,7 @@ const files = [
   'lib/demo/multiSegmentSeed.ts',
   'lib/demo/seedData.ts',
   'lib/demo/storage.ts',
+  'lib/demo/hydration.ts',
   'lib/demo/selectors.ts',
   'lib/demo/mutations.ts',
   'lib/demo/scoringConfig.ts',
@@ -77,6 +78,7 @@ globalThis.window = {
 
 const { api, ApiError } = require(path.join(outDir, 'lib/api/index.js'));
 const storageMod = require(path.join(outDir, 'lib/demo/storage.js'));
+const hydrationMod = require(path.join(outDir, 'lib/demo/hydration.js'));
 const selectorsMod = require(path.join(outDir, 'lib/demo/selectors.js'));
 const engineMod = require(path.join(outDir, 'lib/demo/scoringEngine.js'));
 const validationMod = require(path.join(outDir, 'lib/validation/index.js'));
@@ -694,5 +696,178 @@ assert.ok(postResetApps.some((a) => a.id === 'APP-9501'), 'Student seed intact a
 assert.ok(postResetApps.some((a) => a.id === 'APP-8012'), 'Gig seed intact after reset');
 await assert.rejects(() => api.getApplicantByUserId(stuReg.id), 'New signup user must be cleared by reset');
 console.log('PASS 14: Reset preserves auth/theme/unrelated storage while restoring canonical dual-segment state');
+
+// 15. All 11 seeded applicant profiles: complete hydration, linkage & intended outcomes
+await api.resetDemoData('UW-402');
+storageMod.clearMemoryDemoStateForTesting();
+const seedState = storageMod.readDemoState();
+const seededUsers = seedState.users.filter((u) => u.role === 'APPLICANT');
+assert.equal(seededUsers.length, 11, 'Expected all 11 seeded applicant users (4 STUDENT + 7 GIG_WORKER)');
+
+const studentUsers = seededUsers.filter((u) => u.applicantSegment === 'STUDENT');
+const gigUsers = seededUsers.filter((u) => u.applicantSegment === 'GIG_WORKER');
+assert.equal(studentUsers.length, 4, 'Expected 4 seeded STUDENT applicants');
+assert.equal(gigUsers.length, 7, 'Expected 7 seeded GIG_WORKER applicants');
+
+for (const u of studentUsers) {
+  await api.login({ email: u.email, password: 'Password123!' });
+  const prof = await api.getApplicantByUserId(u.id);
+  const stuProf = await api.getStudentProfile(prof.id);
+  const evd = await api.getLatestStudentEvidenceByProfile(prof.id);
+  const decl = await api.getLatestThinFileDeclarationByProfile(prof.id);
+  const apps = await api.getApplications({ applicant_profile_id: prof.id });
+  assert.ok(apps.length >= 1, `${u.name} must have a seeded application`);
+  const consents = await api.getActiveConsentsByApplication(apps[0].id);
+  assert.ok(consents.length >= 1, `${u.name} must have active consent`);
+  const hyd = hydrationMod.buildStudentFormFromProfileData({
+    userName: u.name,
+    profile: prof,
+    studentProfile: stuProf,
+    evidence: evd,
+    thinFileDeclaration: decl,
+    latestApplication: apps[0],
+    consents,
+  });
+  assert.equal(hyd.form.fullName, u.name);
+  assert.equal(hyd.form.phone, prof.phone_number);
+  assert.ok(hyd.form.institutionName.length > 0, `${u.name} must hydrate institutionName`);
+
+  const assess = await api.getLatestAssessmentByApplication(apps[0].id);
+  if (u.name === 'Kabir Singh') {
+    assert.equal(hyd.isInsufficientPersona, true, 'Kabir must be flagged as insufficient persona');
+    assert.equal(assess.risk_level, 'INSUFFICIENT', 'Kabir must remain INSUFFICIENT');
+  } else {
+    assert.equal(hyd.hydratedFromEvidence, true, `${u.name} must hydrate declared evidence`);
+    assert.ok(assess.credit_score !== null, `${u.name} must have a scored assessment`);
+    assert.notEqual(assess.risk_level, 'INSUFFICIENT', `${u.name} must not be INSUFFICIENT`);
+    if (u.name === 'Meera Nair') {
+      assert.equal(hyd.form.partTimeAmount, null);
+      assert.equal(hyd.form.internshipAmount, null);
+      assert.equal(hyd.form.familySupportAmount, 15000, 'Meera family support must hydrate');
+    }
+  }
+}
+
+for (const u of gigUsers) {
+  await api.login({ email: u.email, password: 'Password123!' });
+  const prof = await api.getApplicantByUserId(u.id);
+  const sig = await api.getLatestFinancialSignalByProfile(prof.id);
+  const apps = await api.getApplications({ applicant_profile_id: prof.id });
+  assert.ok(apps.length >= 1, `${u.name} must have a seeded application`);
+  assert.ok(sig, `${u.name} must have a linked financial signal`);
+  assert.ok(sig.telemetry_series, `${u.name} must have telemetry_series`);
+  const hyd = hydrationMod.buildGigWorkerFormFromProfileData({
+    userName: u.name,
+    profile: prof,
+    latestSignal: sig,
+    latestApplication: apps[0],
+    consents: await api.getActiveConsentsByApplication(apps[0].id),
+  });
+  assert.equal(hyd.form.fullName, u.name);
+  assert.equal(hyd.form.phone, prof.phone_number, `${u.name} must NOT inherit Arjun's phone`);
+  assert.ok(hyd.form.averageMonthlyIncome > 0, `${u.name} must hydrate averageMonthlyIncome`);
+  if (u.name === 'Lakshmi Narayan') {
+    assert.equal(sig.telemetry_series.observed_days, 14, 'Lakshmi must keep sparse 14-day window');
+    const assess = await api.getLatestAssessmentByApplication(apps[0].id);
+    assert.equal(assess.risk_level, 'INSUFFICIENT', 'Lakshmi must remain INSUFFICIENT');
+  } else {
+    assert.ok(sig.telemetry_series.observed_days >= 30, `${u.name} must have >= 30 observed days`);
+    assert.ok(sig.telemetry_series.weekly_payouts.length >= 4, `${u.name} must have >= 4 weekly payouts`);
+  }
+}
+console.log('PASS 15: All 11 seeded applicant profiles hydrate accurately and preserve intended outcomes');
+
+// 16. Repeated evidence/signal submission upserts without duplicates & hydrated Ananya scores cleanly
+await api.login({ email: 'ananya.iyer@example.com', password: 'Password123!' });
+const ananyaProf = await api.getApplicantByUserId('USR-9501');
+const ananyaHyd = hydrationMod.buildStudentFormFromProfileData({
+  userName: 'Ananya Iyer',
+  profile: ananyaProf,
+  studentProfile: await api.getStudentProfile(ananyaProf.id),
+  evidence: await api.getLatestStudentEvidenceByProfile(ananyaProf.id),
+  thinFileDeclaration: await api.getLatestThinFileDeclarationByProfile(ananyaProf.id),
+  latestApplication: (await api.getApplications({ applicant_profile_id: ananyaProf.id }))[0],
+  consents: await api.getActiveConsentsByApplication('APP-9501'),
+});
+const freshAnanyaApp = await api.createApplication({
+  applicant_profile_id: ananyaProf.id,
+  requested_loan_amount: ananyaHyd.form.requestedAmount,
+  loan_purpose: 'Hydrated Student Re-submission Test',
+  preferred_repayment_period: 12,
+});
+await api.createConsent({
+  application_id: freshAnanyaApp.id,
+  applicant_profile_id: ananyaProf.id,
+  data_source: 'EDUCATION',
+  purpose: 'Student enrolment test',
+  granted: true,
+});
+await api.createConsent({
+  application_id: freshAnanyaApp.id,
+  applicant_profile_id: ananyaProf.id,
+  data_source: 'FINANCIAL_SUPPORT',
+  purpose: 'Student support test',
+  granted: true,
+});
+const evdPayload = {
+  applicationId: freshAnanyaApp.id,
+  applicantProfileId: ananyaProf.id,
+  scholarshipAmount: ananyaHyd.form.scholarshipAmount,
+  scholarshipFrequency: ananyaHyd.form.scholarshipFrequency,
+  scholarshipDurationMonths: ananyaHyd.form.scholarshipDurationMonths,
+  scholarshipSource: ananyaHyd.form.scholarshipSource || null,
+  scholarshipProvenance: 'SYNTHETIC_DEMO',
+  scholarshipAvailability: 'AVAILABLE',
+  stipendAmount: ananyaHyd.form.stipendAmount,
+  stipendFrequency: ananyaHyd.form.stipendFrequency,
+  stipendDurationMonths: ananyaHyd.form.stipendDurationMonths,
+  stipendSource: ananyaHyd.form.stipendSource || null,
+  stipendProvenance: 'SYNTHETIC_DEMO',
+  stipendAvailability: 'AVAILABLE',
+  partTimeAmount: null,
+  partTimeFrequency: 'NONE',
+  partTimeSource: null,
+  partTimeProvenance: 'SELF_DECLARED',
+  partTimeAvailability: 'NOT_APPLICABLE',
+  internshipAmount: null,
+  internshipFrequency: 'NONE',
+  internshipSource: null,
+  internshipProvenance: 'SELF_DECLARED',
+  internshipAvailability: 'NOT_APPLICABLE',
+  familySupportAmount: ananyaHyd.form.familySupportAmount,
+  familySupportFrequency: ananyaHyd.form.familySupportFrequency,
+  familySupportProvenance: 'SYNTHETIC_DEMO',
+  familySupportAvailability: 'AVAILABLE',
+  otherSupportAmount: null,
+  otherSupportFrequency: 'NONE',
+  otherSupportCategory: null,
+  otherSupportProvenance: 'SELF_DECLARED',
+  otherSupportAvailability: 'NOT_APPLICABLE',
+  educationExpensesMonthly: ananyaHyd.form.educationExpensesMonthly,
+  livingExpensesMonthly: ananyaHyd.form.livingExpensesMonthly,
+  existingObligationsMonthly: ananyaHyd.form.existingObligationsMonthly,
+  liquidBufferAmount: ananyaHyd.form.liquidBufferAmount,
+  transactionEvidenceStatus: 'AVAILABLE',
+};
+const evd1 = await api.recordStudentEvidence(evdPayload);
+const evd2 = await api.recordStudentEvidence({ ...evdPayload, familySupportAmount: 9000 });
+assert.equal(evd1.id, evd2.id, 'Repeated student evidence record on same app must upsert, not duplicate');
+const evdRowsForFresh = storageMod.readDemoState().studentEvidenceRecords.filter((r) => r.applicationId === freshAnanyaApp.id);
+assert.equal(evdRowsForFresh.length, 1, 'Exactly one student evidence record per applicationId');
+await api.saveThinFileDeclaration({
+  applicationId: freshAnanyaApp.id,
+  applicantProfileId: ananyaProf.id,
+  thinFileStatus: ananyaHyd.form.thinFileStatus,
+  hasPriorCreditAccounts: ananyaHyd.form.hasPriorCreditAccounts,
+  creditHistoryDurationMonths: ananyaHyd.form.creditHistoryDurationMonths,
+  priorRepaymentExperience: ananyaHyd.form.priorRepaymentExperience,
+  evidenceSource: 'SYNTHETIC_DEMO',
+  availabilityStatus: 'AVAILABLE',
+});
+const freshAnanyaAssess = await api.triggerAssessment(freshAnanyaApp.id);
+assert.ok(freshAnanyaAssess.credit_score !== null, 'Hydrated Ananya fresh app MUST produce a score, not UNRATED');
+assert.notEqual(freshAnanyaAssess.risk_level, 'INSUFFICIENT', 'Hydrated Ananya fresh app must not be INSUFFICIENT');
+assert.ok((freshAnanyaAssess.explanation?.evidence_coverage_pct ?? 0) >= 60, 'Hydrated Ananya coverage must exceed 17%');
+console.log('PASS 16: Student evidence upsert deduplicates & hydrated Ananya fresh application scores cleanly');
 
 fs.rmSync(outDir, { recursive: true, force: true });

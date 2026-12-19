@@ -438,6 +438,32 @@ export function createCanonicalSeedState(nowIso: string = new Date().toISOString
       updated_at: '2026-09-19T08:29:00.000Z',
       isDemo: true,
     },
+    {
+      id: 'CNS-8356-1',
+      application_id: 'APP-8356',
+      applicant_profile_id: 'PROF-9104',
+      data_source: 'PLATFORM',
+      purpose: 'Ride hailing and logistics payout cadence demonstration',
+      granted: true,
+      granted_at: '2026-09-18T15:59:00.000Z',
+      revoked_at: null,
+      created_at: '2026-09-18T15:59:00.000Z',
+      updated_at: '2026-09-18T15:59:00.000Z',
+      isDemo: true,
+    },
+    {
+      id: 'CNS-8389-1',
+      application_id: 'APP-8389',
+      applicant_profile_id: 'PROF-9340',
+      data_source: 'PLATFORM',
+      purpose: 'Freelance tailoring and local order payout demonstration',
+      granted: true,
+      granted_at: '2026-09-19T13:44:00.000Z',
+      revoked_at: null,
+      created_at: '2026-09-19T13:44:00.000Z',
+      updated_at: '2026-09-19T13:44:00.000Z',
+      isDemo: true,
+    },
   ];
 
   const consentPreferences: Record<string, BackendConsentPreferences> = {
@@ -516,7 +542,33 @@ export function createCanonicalSeedState(nowIso: string = new Date().toISOString
     platformName: 'UPI QR Merchant',
   });
 
-  const telemetryRecords: DemoTelemetryObservation[] = [tel8012, tel8320, tel8344, tel8371];
+  const tel8356 = buildDeterministicTelemetry({
+    id: 'TEL-8356',
+    applicationId: 'APP-8356',
+    applicantProfileId: 'PROF-9104',
+    weeklyBaseInflow: 9700,
+    workDaysPerWeek: 6,
+    platformName: 'Porter & Ola Auto',
+    hasMonsoonDip: true,
+  });
+
+  const tel8389 = buildDeterministicTelemetry({
+    id: 'TEL-8389',
+    applicationId: 'APP-8389',
+    applicantProfileId: 'PROF-9340',
+    weeklyBaseInflow: 7850,
+    workDaysPerWeek: 5,
+    platformName: 'Boutique & Meesho Local Orders',
+  });
+
+  const telemetryRecords: DemoTelemetryObservation[] = [
+    tel8012,
+    tel8320,
+    tel8344,
+    tel8371,
+    tel8356,
+    tel8389,
+  ];
 
   const toSignalSeries = (obs: DemoTelemetryObservation) => ({
     observed_days: obs.observedDays,
@@ -640,6 +692,56 @@ export function createCanonicalSeedState(nowIso: string = new Date().toISOString
       measurement_period_start: tel8371.observedPeriodStart,
       measurement_period_end: tel8371.observedPeriodEnd,
       created_at: '2026-09-19T08:32:00.000Z',
+    },
+    {
+      id: 'SIG-8356',
+      application_id: 'APP-8356',
+      applicant_profile_id: 'PROF-9104',
+      source: 'PLATFORM',
+      average_income: 42000,
+      median_income: 40200,
+      income_volatility: 0.31,
+      income_trend: 'volatile_stable',
+      active_days: tel8356.activeDays,
+      payment_regularity: 0.93,
+      cashflow_buffer: 31000,
+      existing_obligation: 11000,
+      platform_rating: 4.76,
+      repayment_reliability: 0.93,
+      signal_metadata: {
+        primary_platform: 'Porter & Ola Auto',
+        typical_recovery_days: 12,
+        is_demo: true,
+      },
+      telemetry_series: toSignalSeries(tel8356),
+      measurement_period_start: tel8356.observedPeriodStart,
+      measurement_period_end: tel8356.observedPeriodEnd,
+      created_at: '2026-09-18T16:02:00.000Z',
+    },
+    {
+      id: 'SIG-8389',
+      application_id: 'APP-8389',
+      applicant_profile_id: 'PROF-9340',
+      source: 'PLATFORM',
+      average_income: 34000,
+      median_income: 32500,
+      income_volatility: 0.25,
+      income_trend: 'stable',
+      active_days: tel8389.activeDays,
+      payment_regularity: 0.95,
+      cashflow_buffer: 26000,
+      existing_obligation: 8000,
+      platform_rating: 4.88,
+      repayment_reliability: 0.95,
+      signal_metadata: {
+        primary_platform: 'Boutique & Meesho Local Orders',
+        typical_recovery_days: 10,
+        is_demo: true,
+      },
+      telemetry_series: toSignalSeries(tel8389),
+      measurement_period_start: tel8389.observedPeriodStart,
+      measurement_period_end: tel8389.observedPeriodEnd,
+      created_at: '2026-09-19T13:47:00.000Z',
     },
   ];
 
