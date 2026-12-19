@@ -909,7 +909,12 @@ export default function AdminDashboardPage() {
 
                     <td className="py-3.5 px-4">
                       <div className="space-y-0.5">
-                        <span className="text-sm font-semibold text-foreground block">{item.applicantName}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="text-sm font-semibold text-foreground">{item.applicantName}</span>
+                          <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                            {item.applicantSegment === 'STUDENT' ? 'Student' : 'Gig Worker'}
+                          </Badge>
+                        </div>
                         <span className="text-xs text-foreground-secondary">{item.sectorTag}</span>
                       </div>
                     </td>

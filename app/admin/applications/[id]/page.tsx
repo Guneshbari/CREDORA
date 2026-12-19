@@ -32,7 +32,7 @@ import { StatusBadge } from '@/components/shared/StatusBadge';
 import { RiskBadge } from '@/components/shared/RiskBadge';
 import { AIInsightCard } from '@/components/shared/AIInsightCard';
 import { FeatureContributionCard } from '@/components/shared/FeatureContributionCard';
-import { CashflowVolatilityChart } from '@/components/shared/CashflowVolatilityChart';
+import { CashflowVolatilityChart, type CashflowDataPoint } from '@/components/shared/CashflowVolatilityChart';
 import { useAuth } from '@/components/auth/AuthContext';
 import {
   api,
@@ -327,10 +327,18 @@ export default function AdminApplicationDetailPage({
       const outcome = reverseAdaptReviewAction(reviewAction);
       const reviewerId = user?.id || 'UW-402';
 
+      const noteSegments = [decisionNotes.trim()];
+      if (selectedRisk) {
+        noteSegments.push(`[Calibrated Risk: ${selectedRisk}]`);
+      }
+      if (reviewAction === 'REQUEST_VERIFICATION' && requestedItems.length > 0) {
+        noteSegments.push(`[Requested Items: ${requestedItems.join('; ')}]`);
+      }
+
       await api.createReview(id, {
         reviewer_id: reviewerId,
         outcome: outcome,
-        notes: decisionNotes.trim(),
+        notes: noteSegments.join('\n'),
       });
 
       const targetStatus =
@@ -838,132 +846,269 @@ export default function AdminApplicationDetailPage({
         </Card>
       )}
 
-      {/* 3. CONTEXTUAL AI RISK SYNTHESIS CARD */}
-      <AIInsightCard
-        title="Credit Reviewer Volatility Synthesis"
-        insight={
-          assessment?.isInsufficientEvidence
-            ? "Model Refusal: Telemetry history is below the statutory observation window required for algorithmic risk evaluation. Human underwriter review is required."
-            : "Applicant demonstrates robust shock recovery dynamics (10–14 days) following cyclical monsoon rainfall dips. Consistent micro-obligation settlements (98% on-time) confirm that weekly variance reflects seasonal gig rhythms rather than structural credit distress."
-        }
-        detail={
-          assessment?.isInsufficientEvidence
-            ? "Under DPDP Act 2023 and CREDORA model governance, scores are never fabricated or estimated when core cashflow telemetry is missing. Reviewer may request additional verification or record an informed credit outcome."
-            : "Tenure across Swiggy (18 months) and Urban Company (8 months) provides multi-channel diversification. Fixed debt commitments represent less than 10% of median weekly cashflow."
-        }
-        dismissible={false}
-      />
-
-      {/* 4. VOLATILITY CASHFLOW CURVE & RESILIENCE ANALYSIS */}
-      <CashflowVolatilityChart
-        title="12-Week Verified Inflow Rhythm & Rebound Curve"
-        recoveryRate={
+      {/* 3. CONTEXTUAL ASSESSMENT SYNTHESIS CARD (SEGMENT-AWARE) */}
+      {(() => {
+        const isStuDossier = application.applicantSegment === 'STUDENT';
+        const latestSig = financialSignals.length > 0 ? financialSignals[financialSignals.length - 1] : null;
+        const tsSeries = latestSig?.telemetry_series;
+        const rawWeeklyPayouts =
+          tsSeries && Array.isArray(tsSeries.weekly_payouts) ? tsSeries.weekly_payouts : [];
+        const weeklyObl = Math.round(Number(latestSig?.existing_obligation || 0) / 4);
+        const dossierCashflowSeries: CashflowDataPoint[] = rawWeeklyPayouts.map(
+          (p: { cycle_index?: number; net_amount?: number }, idx: number) => ({
+            week: `W${p.cycle_index || idx + 1}`,
+            inflow: Number(p.net_amount || 0),
+            obligations: weeklyObl,
+          })
+        );
+        const recoveryPct =
           assessment?.volatilityProfile?.recoveryRateAfterLowIncome != null
-            ? assessment.volatilityProfile.recoveryRateAfterLowIncome * 100
-            : null
-        }
-      />
+            ? Math.round(assessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
+            : null;
+        const obligationPct =
+          assessment?.debtToIncome != null ? Math.round(assessment.debtToIncome * 100) : null;
 
-      {/* 5. VOLATILITY ENGINE METRICS & PLATFORM TELEMETRY */}
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-        {/* Volatility Metrics */}
-        <Card className="p-6 bg-surface border-border space-y-4">
-          <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
-            <TrendingUp className="size-4 text-foreground-secondary" />
-            Cashflow Volatility Profile
-          </h3>
+        return (
+          <>
+            <AIInsightCard
+              title={
+                isStuDossier
+                  ? 'Credit Reviewer Student Synthesis (Demo)'
+                  : 'Credit Reviewer Volatility Synthesis (Demo)'
+              }
+              insight={
+                assessment?.isInsufficientEvidence
+                  ? isStuDossier
+                    ? 'Insufficient Evidence: Student enrolment or declared financial records are below the minimum threshold required for deterministic scoring. Human review is required.'
+                    : 'Insufficient Evidence: Telemetry observation window is below the minimum threshold required for deterministic scoring. Human review is required.'
+                  : isStuDossier
+                  ? `Score ${assessment?.score ?? 'N/A'} (${assessment?.riskLevel ?? 'Unrated'}): Evaluated from self-declared academic continuity, available support/earnings, and expense coverage under the student thin-file rule rubric.`
+                  : `Score ${assessment?.score ?? 'N/A'} (${assessment?.riskLevel ?? 'Unrated'}): Evaluated from synthetic payout consistency, active work cadence, and declared obligation ratios under the gig-worker rule rubric.`
+              }
+              detail={
+                isStuDossier
+                  ? 'Missing traditional bureau history, zero earned income, and institution/city attributes are never penalized. No gig-worker telemetry or external bank/AA feeds are applied to student dossiers.'
+                  : 'All scores and explanations are computed deterministically from synthetic demonstration records. They are not trained ML predictions, bureau scores, or real lending decisions.'
+              }
+              dismissible={false}
+            />
 
-          <div className="space-y-3 text-xs sm:text-sm divide-y divide-border">
-            <div className="flex justify-between items-center py-2">
-              <span className="text-foreground-secondary">Income Volatility Index</span>
-              <span className="font-mono font-semibold text-foreground">
-                {assessment?.volatilityProfile?.incomeVolatilityIndex != null
-                  ? `${assessment.volatilityProfile.incomeVolatilityIndex} (Controlled)`
-                  : 'N/A'}
-              </span>
-            </div>
-            <div className="flex justify-between items-center py-2">
-              <span className="text-foreground-secondary">Shock Rebound Velocity</span>
-              <span className="font-mono text-foreground font-semibold">10–14 Days to Baseline</span>
-            </div>
-            <div className="flex justify-between items-center py-2">
-              <span className="text-foreground-secondary">Cyclical Dips Observed / Recovered</span>
-              <span className="font-mono text-foreground-secondary">
-                {assessment?.volatilityProfile?.lowIncomePeriodsEncountered != null &&
-                assessment.volatilityProfile.lowIncomePeriodsEncountered > 0
-                  ? `${assessment.volatilityProfile.lowIncomePeriodsEncountered} Dips / ${assessment.volatilityProfile.successfulRecoveryCycles} Recovered (${
-                      assessment.volatilityProfile.recoveryRateAfterLowIncome != null
-                        ? Math.round(assessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
-                        : 0
-                    }%)`
-                  : '0 Dips Observed (N/A)'}
-              </span>
-            </div>
-            <div className="flex justify-between items-center py-2">
-              <span className="text-foreground-secondary">Micro-Obligation Settlement Rate</span>
-              <span className="font-mono text-foreground font-semibold">
-                {assessment?.volatilityProfile?.repaymentHistoryRate != null
-                  ? `${assessment.volatilityProfile.repaymentHistoryRate}% Punctual`
-                  : '98% Punctual'}
-              </span>
-            </div>
-            <div className="flex justify-between items-center py-2">
-              <span className="text-foreground-secondary">Fixed Commitment Ratio</span>
-              <span className="font-mono text-foreground-secondary">8.8% of Average Inflow</span>
-            </div>
-          </div>
-        </Card>
+            {/* 4 & 5. SEGMENT-SPECIFIC EVIDENCE & SIGNALS */}
+            {isStuDossier ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <Card className="p-6 bg-surface border-border space-y-4">
+                  <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                    <Layers className="size-4 text-foreground-secondary" />
+                    Student Thin-File Summary (Demo)
+                  </h3>
+                  <div className="space-y-3 text-xs sm:text-sm divide-y divide-border">
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-foreground-secondary">Enrolment Status</span>
+                      <span className="font-mono font-semibold text-foreground">
+                        {studentProfile?.enrolmentStatus?.replace(/_/g, ' ') || 'Unavailable'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-foreground-secondary">Thin-File Status</span>
+                      <span className="font-mono text-foreground font-semibold">
+                        {thinFileDecl?.thinFileStatus?.replace(/_/g, ' ') || 'UNKNOWN'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-foreground-secondary">Prior Repayment (Self-Declared)</span>
+                      <span className="font-mono text-foreground-secondary">
+                        {thinFileDecl?.priorRepaymentExperience?.replace(/_/g, ' ') || 'UNAVAILABLE'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-foreground-secondary">Evidence Coverage</span>
+                      <span className="font-mono text-foreground font-semibold">
+                        {assessment?.evidenceCoveragePct != null ? `${assessment.evidenceCoveragePct}%` : 'N/A'}
+                      </span>
+                    </div>
+                    <div className="flex justify-between items-center py-2">
+                      <span className="text-foreground-secondary">Liquid Buffer (Optional)</span>
+                      <span className="font-mono text-foreground-secondary">
+                        {studentEvidence?.liquidBufferAmount != null
+                          ? `₹${studentEvidence.liquidBufferAmount.toLocaleString('en-IN')}`
+                          : 'Unavailable (Neutral)'}
+                      </span>
+                    </div>
+                  </div>
+                </Card>
 
-        {/* Connected Telemetry Feeds */}
-        <Card className="p-6 bg-surface border-border space-y-4">
-          <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
-            <Layers className="size-4 text-foreground-secondary" />
-            Verified Ingestion Streams
-          </h3>
-
-          <div className="space-y-2.5 text-xs sm:text-sm">
-            <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
-              <div>
-                <span className="font-semibold text-foreground block">Swiggy Partner Telemetry</span>
-                <span className="text-xs text-foreground-secondary">18 months • 4.85 ★ • 3,420 orders</span>
+                <Card className="p-6 bg-surface border-border space-y-4">
+                  <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                    <FileCheck className="size-4 text-foreground-secondary" />
+                    Declared Provenance &amp; Availability
+                  </h3>
+                  <div className="space-y-2.5 text-xs sm:text-sm">
+                    <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-foreground block">Scholarship &amp; Stipend</span>
+                        <span className="text-xs text-foreground-secondary">
+                          {studentEvidence?.scholarshipAvailability === 'AVAILABLE' && studentEvidence.scholarshipAmount != null
+                            ? `Scholarship: ₹${studentEvidence.scholarshipAmount.toLocaleString('en-IN')} (${studentEvidence.scholarshipFrequency})`
+                            : `Scholarship: ${studentEvidence?.scholarshipAvailability || 'UNAVAILABLE'}`}
+                          {' • '}
+                          {studentEvidence?.stipendAvailability === 'AVAILABLE' && studentEvidence.stipendAmount != null
+                            ? `Stipend: ₹${studentEvidence.stipendAmount.toLocaleString('en-IN')} (${studentEvidence.stipendFrequency})`
+                            : `Stipend: ${studentEvidence?.stipendAvailability || 'UNAVAILABLE'}`}
+                        </span>
+                      </div>
+                      <Badge variant="outline" className="text-xs py-0.5 px-2">
+                        {studentEvidence?.scholarshipProvenance || 'SELF_DECLARED'}
+                      </Badge>
+                    </div>
+                    <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-foreground block">Family Support (External)</span>
+                        <span className="text-xs text-foreground-secondary">
+                          {studentEvidence?.familySupportAvailability === 'AVAILABLE' && studentEvidence.familySupportAmount != null
+                            ? `₹${studentEvidence.familySupportAmount.toLocaleString('en-IN')} (${studentEvidence.familySupportFrequency})`
+                            : studentEvidence?.familySupportAvailability || 'UNAVAILABLE'}
+                        </span>
+                      </div>
+                      <Badge variant="outline" className="text-xs py-0.5 px-2">
+                        {studentEvidence?.familySupportProvenance || 'SELF_DECLARED'}
+                      </Badge>
+                    </div>
+                    <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
+                      <div>
+                        <span className="font-semibold text-foreground block">Internship / Part-Time (Optional)</span>
+                        <span className="text-xs text-foreground-secondary">
+                          {studentEvidence?.internshipAvailability === 'AVAILABLE' && studentEvidence.internshipAmount != null
+                            ? `Internship: ₹${studentEvidence.internshipAmount.toLocaleString('en-IN')}`
+                            : `Internship: ${studentEvidence?.internshipAvailability || 'NOT_APPLICABLE'}`}
+                          {' • '}
+                          {studentEvidence?.partTimeAvailability === 'AVAILABLE' && studentEvidence.partTimeAmount != null
+                            ? `Part-Time: ₹${studentEvidence.partTimeAmount.toLocaleString('en-IN')}`
+                            : `Part-Time: ${studentEvidence?.partTimeAvailability || 'NOT_APPLICABLE'}`}
+                        </span>
+                      </div>
+                      <Badge variant="outline" className="text-xs py-0.5 px-2">Neutral if ₹0</Badge>
+                    </div>
+                  </div>
+                </Card>
               </div>
-              <Badge variant="mint" className="text-xs py-0.5 px-2.5">
-                Active Stream
-              </Badge>
-            </div>
+            ) : (
+              <>
+                {dossierCashflowSeries.length > 0 ? (
+                  <CashflowVolatilityChart
+                    data={dossierCashflowSeries}
+                    title="Weekly Inflow Rhythm & Rebound Curve (Synthetic Demo)"
+                    recoveryRate={recoveryPct}
+                  />
+                ) : (
+                  <Card className="p-6 bg-surface border-border text-center space-y-1">
+                    <p className="text-sm font-semibold text-foreground">Weekly Payout Series Unavailable</p>
+                    <p className="text-xs text-foreground-secondary">
+                      No synthetic weekly payout telemetry is recorded for this application yet.
+                    </p>
+                  </Card>
+                )}
 
-            <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
-              <div>
-                <span className="font-semibold text-foreground block">Urban Company Connect</span>
-                <span className="text-xs text-foreground-secondary">8 months • 4.90 ★ • 312 tasks</span>
-              </div>
-              <Badge variant="mint" className="text-xs py-0.5 px-2.5">
-                Active Stream
-              </Badge>
-            </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <Card className="p-6 bg-surface border-border space-y-4">
+                    <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                      <TrendingUp className="size-4 text-foreground-secondary" />
+                      Cashflow Volatility Profile
+                    </h3>
 
-            <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
-              <div>
-                <span className="font-semibold text-foreground block">Account Aggregator (HDFC Bank)</span>
-                <span className="text-xs text-foreground-secondary">Consent #AA-8910 • 12 mos data</span>
-              </div>
-              <Badge variant="mint" className="text-xs py-0.5 px-2.5">
-                AA Verified
-              </Badge>
-            </div>
+                    <div className="space-y-3 text-xs sm:text-sm divide-y divide-border">
+                      <div className="flex justify-between items-center py-2">
+                        <span className="text-foreground-secondary">Income Volatility Index</span>
+                        <span className="font-mono font-semibold text-foreground">
+                          {assessment?.volatilityProfile?.incomeVolatilityIndex != null
+                            ? `${assessment.volatilityProfile.incomeVolatilityIndex} CV`
+                            : 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-2">
+                        <span className="text-foreground-secondary">Dip Recovery Rate</span>
+                        <span className="font-mono text-foreground font-semibold">
+                          {recoveryPct != null ? `${recoveryPct}% Recovered` : 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-2">
+                        <span className="text-foreground-secondary">Cyclical Dips Observed / Recovered</span>
+                        <span className="font-mono text-foreground-secondary">
+                          {assessment?.volatilityProfile?.lowIncomePeriodsEncountered != null &&
+                          assessment.volatilityProfile.lowIncomePeriodsEncountered > 0
+                            ? `${assessment.volatilityProfile.lowIncomePeriodsEncountered} Dips / ${assessment.volatilityProfile.successfulRecoveryCycles} Recovered`
+                            : '0 Dips Observed (N/A)'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-2">
+                        <span className="text-foreground-secondary">Payout Regularity</span>
+                        <span className="font-mono text-foreground font-semibold">
+                          {assessment?.volatilityProfile?.repaymentHistoryRate != null &&
+                          assessment.volatilityProfile.repaymentHistoryRate > 0
+                            ? `${assessment.volatilityProfile.repaymentHistoryRate}% Positive Cycles`
+                            : 'N/A'}
+                        </span>
+                      </div>
+                      <div className="flex justify-between items-center py-2">
+                        <span className="text-foreground-secondary">Obligation-to-Income Ratio</span>
+                        <span className="font-mono text-foreground-secondary">
+                          {obligationPct != null ? `${obligationPct}% of Estimated Inflow` : 'N/A'}
+                        </span>
+                      </div>
+                    </div>
+                  </Card>
 
-            <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
-              <div>
-                <span className="font-semibold text-foreground block">BBPS Micro-Repayments</span>
-                <span className="text-xs text-foreground-secondary">BESCOM, Indane, Airtel • 98% on-time</span>
-              </div>
-              <Badge variant="mint" className="text-xs py-0.5 px-2.5">
-                Punctual Track
-              </Badge>
-            </div>
-          </div>
-        </Card>
-      </div>
+                  <Card className="p-6 bg-surface border-border space-y-4">
+                    <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                      <Layers className="size-4 text-foreground-secondary" />
+                      Recorded Signal &amp; Consent Streams (Demo)
+                    </h3>
+
+                    <div className="space-y-2.5 text-xs sm:text-sm">
+                      {financialSignals.length > 0 ? (
+                        financialSignals.map((sig) => (
+                          <div
+                            key={sig.id}
+                            className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between"
+                          >
+                            <div>
+                              <span className="font-semibold text-foreground block">{sig.source} Signal</span>
+                              <span className="text-xs text-foreground-secondary">
+                                Avg: {sig.average_income != null ? `₹${Number(sig.average_income).toLocaleString('en-IN')}` : 'N/A'} • Active Days: {sig.active_days ?? 'N/A'}
+                              </span>
+                            </div>
+                            <Badge variant="outline" className="text-xs py-0.5 px-2.5">
+                              Synthetic Demo
+                            </Badge>
+                          </div>
+                        ))
+                      ) : (
+                        <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border text-xs text-foreground-secondary">
+                          No financial signal records attached to this application.
+                        </div>
+                      )}
+                      {consents.length > 0 && (
+                        <div className="p-3 rounded-xl bg-surface-highlight/40 border border-border flex items-center justify-between">
+                          <div>
+                            <span className="font-semibold text-foreground block">
+                              Active Consent Records ({consents.filter((c) => !c.revoked_at).length})
+                            </span>
+                            <span className="text-xs text-foreground-secondary">
+                              {consents.map((c) => c.data_source).join(', ')}
+                            </span>
+                          </div>
+                          <Badge variant="mint" className="text-xs py-0.5 px-2.5">
+                            Recorded
+                          </Badge>
+                        </div>
+                      )}
+                    </div>
+                  </Card>
+                </div>
+              </>
+            )}
+          </>
+        );
+      })()}
 
       {/* 6. ML EXPLAINABILITY & SHAP FEATURE CONTRIBUTIONS */}
       {assessment && (

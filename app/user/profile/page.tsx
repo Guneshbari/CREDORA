@@ -21,6 +21,8 @@ import {
   Briefcase,
   Clock,
   X,
+  Edit2,
+  Save,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -74,6 +76,71 @@ export default function UserProfilePage() {
   const [editYearsWorking, setEditYearsWorking] = useState<string>('');
   const [editAverageWorkingDays, setEditAverageWorkingDays] = useState<string>('');
   const [editLoanPurpose, setEditLoanPurpose] = useState<string>('');
+
+  // Student Profile Editing State
+  const [isEditingStudent, setIsEditingStudent] = useState<boolean>(false);
+  const [isSavingStudent, setIsSavingStudent] = useState<boolean>(false);
+  const [studentEditError, setStudentEditError] = useState<string | null>(null);
+  const [studentEditSuccess, setStudentEditSuccess] = useState<string | null>(null);
+  const [editStuInstitution, setEditStuInstitution] = useState<string>('');
+  const [editStuCourse, setEditStuCourse] = useState<string>('');
+  const [editStuField, setEditStuField] = useState<string>('');
+  const [editStuYear, setEditStuYear] = useState<string>('');
+  const [editStuEnrolment, setEditStuEnrolment] = useState<'FULL_TIME' | 'PART_TIME' | 'CONTINUING' | 'UNAVAILABLE'>('FULL_TIME');
+  const [editStuScholarship, setEditStuScholarship] = useState<'ACTIVE' | 'NONE' | 'PENDING' | 'UNAVAILABLE'>('NONE');
+  const [editStuInternship, setEditStuInternship] = useState<'ACTIVE' | 'COMPLETED' | 'NONE' | 'UNAVAILABLE'>('NONE');
+  const [editStuPartTime, setEditStuPartTime] = useState<'ACTIVE' | 'NONE' | 'UNAVAILABLE'>('NONE');
+  const [editStuCity, setEditStuCity] = useState<string>('');
+
+  const handleStartEditStudent = () => {
+    if (!studentProfile) return;
+    setEditStuInstitution(studentProfile.institutionName);
+    setEditStuCourse(studentProfile.courseOrProgramme);
+    setEditStuField(studentProfile.fieldOfStudy);
+    setEditStuYear(studentProfile.academicYearOrSemester);
+    setEditStuEnrolment(studentProfile.enrolmentStatus);
+    setEditStuScholarship(studentProfile.scholarshipStatus);
+    setEditStuInternship(studentProfile.internshipStatus);
+    setEditStuPartTime(studentProfile.partTimeStatus);
+    setEditStuCity(studentProfile.city);
+    setStudentEditError(null);
+    setStudentEditSuccess(null);
+    setIsEditingStudent(true);
+  };
+
+  const handleSaveStudentProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!profile || !studentProfile) return;
+    if (!editStuInstitution.trim() || !editStuCourse.trim()) {
+      setStudentEditError('Institution and programme/course are required.');
+      return;
+    }
+    setIsSavingStudent(true);
+    setStudentEditError(null);
+    try {
+      const updated = await api.upsertStudentProfile({
+        ...studentProfile,
+        applicantProfileId: profile.id,
+        institutionName: editStuInstitution.trim(),
+        courseOrProgramme: editStuCourse.trim(),
+        fieldOfStudy: editStuField.trim() || studentProfile.fieldOfStudy,
+        academicYearOrSemester: editStuYear.trim() || studentProfile.academicYearOrSemester,
+        enrolmentStatus: editStuEnrolment,
+        scholarshipStatus: editStuScholarship,
+        internshipStatus: editStuInternship,
+        partTimeStatus: editStuPartTime,
+        city: editStuCity.trim() || studentProfile.city,
+      });
+      setStudentProfile(updated);
+      setIsEditingStudent(false);
+      setStudentEditSuccess('Student academic profile saved to local demo store.');
+      setTimeout(() => setStudentEditSuccess(null), 3500);
+    } catch (err: unknown) {
+      setStudentEditError(err instanceof ApiError ? err.userMessage : 'Failed to save student profile.');
+    } finally {
+      setIsSavingStudent(false);
+    }
+  };
 
   const fetchProfileData = useCallback(async () => {
     if (!user) return;
@@ -510,15 +577,161 @@ export default function UserProfilePage() {
       {/* 2.5. SEGMENT-SPECIFIC PROFILE & ASSESSMENT ATTRIBUTES */}
       {profile?.applicant_segment === 'STUDENT' || profile?.work_type === 'STUDENT' ? (
         <section className="space-y-4">
-          <div>
-            <h2 className="text-base sm:text-lg font-bold text-foreground">
-              Student Academic &amp; Support Profile
-            </h2>
-            <p className="text-xs text-foreground-muted">
-              Declared educational continuity and support categories used for student thin-file evaluation (demo).
-            </p>
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 className="text-base sm:text-lg font-bold text-foreground">
+                Student Academic &amp; Support Profile
+              </h2>
+              <p className="text-xs text-foreground-muted">
+                Declared educational continuity and support categories used for student thin-file evaluation (demo).
+              </p>
+            </div>
+            {studentProfile && !isEditingStudent && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStartEditStudent}
+                data-testid="edit-student-profile-button"
+                className="gap-1.5 text-xs rounded-full cursor-pointer border-border hover:bg-surface-highlight"
+              >
+                <Edit2 className="size-3.5" /> Edit Academic Profile
+              </Button>
+            )}
           </div>
-          {studentProfile ? (
+          {studentEditSuccess && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs text-emerald-700 dark:text-emerald-400">
+              {studentEditSuccess}
+            </div>
+          )}
+          {studentEditError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-700 dark:text-rose-400">
+              {studentEditError}
+            </div>
+          )}
+          {studentProfile && isEditingStudent ? (
+            <Card className="p-5 bg-surface border-border">
+              <form onSubmit={handleSaveStudentProfile} className="space-y-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Institution Name</label>
+                    <input
+                      type="text"
+                      value={editStuInstitution}
+                      onChange={(e) => setEditStuInstitution(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Course / Programme</label>
+                    <input
+                      type="text"
+                      value={editStuCourse}
+                      onChange={(e) => setEditStuCourse(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Field of Study</label>
+                    <input
+                      type="text"
+                      value={editStuField}
+                      onChange={(e) => setEditStuField(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Academic Year / Semester</label>
+                    <input
+                      type="text"
+                      value={editStuYear}
+                      onChange={(e) => setEditStuYear(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">City</label>
+                    <input
+                      type="text"
+                      value={editStuCity}
+                      onChange={(e) => setEditStuCity(e.target.value)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Enrolment Status</label>
+                    <select
+                      value={editStuEnrolment}
+                      onChange={(e) => setEditStuEnrolment(e.target.value as typeof editStuEnrolment)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    >
+                      <option value="FULL_TIME">Full Time</option>
+                      <option value="PART_TIME">Part Time</option>
+                      <option value="CONTINUING">Continuing</option>
+                      <option value="UNAVAILABLE">Unavailable</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Scholarship Status</label>
+                    <select
+                      value={editStuScholarship}
+                      onChange={(e) => setEditStuScholarship(e.target.value as typeof editStuScholarship)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    >
+                      <option value="ACTIVE">Active</option>
+                      <option value="PENDING">Pending</option>
+                      <option value="NONE">None</option>
+                      <option value="UNAVAILABLE">Unavailable</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Internship Status</label>
+                    <select
+                      value={editStuInternship}
+                      onChange={(e) => setEditStuInternship(e.target.value as typeof editStuInternship)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    >
+                      <option value="ACTIVE">Active</option>
+                      <option value="COMPLETED">Completed</option>
+                      <option value="NONE">None</option>
+                      <option value="UNAVAILABLE">Unavailable</option>
+                    </select>
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-foreground-secondary block">Part-Time Status</label>
+                    <select
+                      value={editStuPartTime}
+                      onChange={(e) => setEditStuPartTime(e.target.value as typeof editStuPartTime)}
+                      className="w-full h-9 rounded-lg border border-border bg-background px-3 text-xs text-foreground"
+                    >
+                      <option value="ACTIVE">Active</option>
+                      <option value="NONE">None</option>
+                      <option value="UNAVAILABLE">Unavailable</option>
+                    </select>
+                  </div>
+                </div>
+                <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setIsEditingStudent(false)}
+                    className="rounded-full text-xs"
+                  >
+                    Cancel
+                  </Button>
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={isSavingStudent}
+                    className="rounded-full text-xs gap-1.5"
+                  >
+                    <Save className="size-3.5" />
+                    {isSavingStudent ? 'Saving...' : 'Save Changes'}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          ) : studentProfile ? (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <Card className="p-4 space-y-1.5 bg-surface border-border">
                 <span className="text-xs font-medium text-foreground-secondary block">Institution</span>

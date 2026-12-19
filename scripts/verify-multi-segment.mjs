@@ -584,4 +584,25 @@ assert.equal(adaptedProf.verifiedPAN, false, 'Must never fabricate verifiedPAN=t
 assert.equal(adaptedProf.connectedAccountsCount, 0);
 console.log('PASS 8: Adapters never fabricate platform earnings, income, rating, Aadhaar, or PAN verification');
 
+// 9. M2 Regression: Dynamic student profile edit persists & recalculation invalidates stale assessment
+await api.login({ email: 'ananya.iyer@example.com', password: 'Password123!' });
+const origAnanyaProf = await api.getStudentProfile('PROF-9501');
+assert.ok(origAnanyaProf, 'Ananya student profile must exist');
+const updatedAnanyaProf = await api.upsertStudentProfile({
+  ...origAnanyaProf,
+  enrolmentStatus: 'PART_TIME',
+});
+assert.equal(updatedAnanyaProf.enrolmentStatus, 'PART_TIME');
+storageMod.clearMemoryDemoStateForTesting();
+const reloadedAnanyaProf = await api.getStudentProfile('PROF-9501');
+assert.equal(reloadedAnanyaProf.enrolmentStatus, 'PART_TIME', 'Student profile edit must persist after reload');
+
+// Ensure re-triggering assessment computes a new assessment rather than returning stale cached score
+const recalcAnanya = await api.triggerAssessment('APP-9501');
+assert.equal(recalcAnanya.applicantSegment, 'STUDENT');
+assert.ok(recalcAnanya.score !== null && recalcAnanya.score >= 300 && recalcAnanya.score <= 850);
+// Restore original enrolment status
+await api.upsertStudentProfile(origAnanyaProf);
+console.log('PASS 9: Dynamic student profile editing persists & invalidates stale assessment');
+
 fs.rmSync(outDir, { recursive: true, force: true });

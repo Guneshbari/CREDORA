@@ -51,6 +51,23 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
   const [cashflowSeries, setCashflowSeries] = useState<CashflowDataPoint[] | null>(null);
   const [studentProfile, setStudentProfile] = useState<StudentProfileDetails | null>(null);
   const [studentEvidence, setStudentEvidence] = useState<StudentFinancialEvidence | null>(null);
+  const [shareCopied, setShareCopied] = useState<boolean>(false);
+
+  const handleShareReport = useCallback(async () => {
+    try {
+      if (typeof window !== 'undefined' && navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(window.location.href);
+        setShareCopied(true);
+        setTimeout(() => setShareCopied(false), 2500);
+        return;
+      }
+    } catch {
+      // Fallback to print dialog if clipboard API is unavailable
+    }
+    if (typeof window !== 'undefined') {
+      window.print();
+    }
+  }, []);
 
   useEffect(() => {
     if (id === 'demo') {
@@ -234,9 +251,10 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
           <Button
             variant="pillOutline"
             size="sm"
+            onClick={() => void handleShareReport()}
             className="rounded-full gap-1.5 text-xs sm:text-sm px-3.5 cursor-pointer"
           >
-            <Share2 className="size-3.5" /> Share Report
+            <Share2 className="size-3.5" /> {shareCopied ? 'Link Copied' : 'Share Report'}
           </Button>
         </div>
       </div>
@@ -260,7 +278,9 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
             <ul className="space-y-2 text-sm text-foreground">
               {(assessment.missingSignals && assessment.missingSignals.length > 0
                 ? assessment.missingSignals
-                : ['Continuous 30-day cashflow transaction history', 'Verified gig platform payout linkages']
+                : assessment.applicantSegment === 'STUDENT'
+                ? ['Completed student enrolment details', 'At least one declared support, earnings, or expense category']
+                : ['Continuous 30-day cashflow observation window', 'Minimum 4 weekly payout cycles']
               ).map((sig, i) => (
                 <li key={i} className="flex items-start gap-2">
                   <span className="size-1.5 rounded-full bg-amber-500 mt-2 shrink-0" />
@@ -284,18 +304,35 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
         </section>
       )}
 
-      {/* 3. CONTEXTUAL AI RISK EXPLANATION */}
+      {/* 3. CONTEXTUAL ASSESSMENT SUMMARY */}
       <section>
         <AIInsightCard
+          title={
+            assessment.applicantSegment === 'STUDENT'
+              ? 'Student Thin-File Assessment Summary (Demo)'
+              : 'Assessment Summary (Demo)'
+          }
           insight={
             assessment.isInsufficientEvidence
-              ? 'Evaluation Refusal: Telemetry duration is below the minimum threshold required for automated risk scoring.'
-              : 'Your alternative telemetry confirms steady weekly earning patterns with resilient rebound dynamics, indicating low credit risk.'
+              ? assessment.applicantSegment === 'STUDENT'
+                ? 'Insufficient Evidence: Additional student enrolment or declared financial records are needed before computing an illustrative score.'
+                : 'Insufficient Evidence: Observation duration is below the minimum threshold required for deterministic rule-based scoring.'
+              : assessment.riskLevel === 'LOWER_ESTIMATED RISK'
+              ? assessment.applicantSegment === 'STUDENT'
+                ? `Score ${assessment.score ?? 'N/A'}: Declared academic continuity and available support records indicate lower estimated risk under the demo student rubric.`
+                : `Score ${assessment.score ?? 'N/A'}: Observed payout regularity and balanced obligations indicate lower estimated risk under the demo rubric.`
+              : assessment.riskLevel === 'MODERATE_ESTIMATED RISK'
+              ? assessment.applicantSegment === 'STUDENT'
+                ? `Score ${assessment.score ?? 'N/A'}: Available student records support an evaluation with moderate estimated risk under the demo rubric.`
+                : `Score ${assessment.score ?? 'N/A'}: Earnings variability or obligations indicate moderate estimated risk under the demo rubric.`
+              : assessment.applicantSegment === 'STUDENT'
+              ? `Score ${assessment.score ?? 'N/A'}: Declared monthly outflows exceed available recurring resources, resulting in higher estimated risk under the demo rubric.`
+              : `Score ${assessment.score ?? 'N/A'}: Elevated volatility or obligation ratio results in higher estimated risk under the demo rubric.`
           }
           detail={
-            assessment.isInsufficientEvidence
-              ? 'Under RBI regulatory fair practice standards and CREDORA model governance, credit scores are never fabricated or estimated when core cashflow telemetry is missing. Please connect verified accounts to enable scoring.'
-              : 'Traditional bureaus penalize gig income volatility as high risk. CREDORA evaluates verified 10-day recovery velocity and timely utility settlements to qualify you for fair credit evaluation.'
+            assessment.applicantSegment === 'STUDENT'
+              ? 'Computed deterministically using illustrative student thin-file rules. Missing bureau history, zero earned income, and institution/city are never penalized.'
+              : 'Computed deterministically using illustrative rule-based weights over synthetic observations. Not a trained ML model or bureau score.'
           }
           actionLabel="View Methodology"
         />
@@ -458,7 +495,15 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
                   </div>
                   <div className="font-mono text-foreground">
                     {studentEvidence.internshipAvailability === 'AVAILABLE' || studentEvidence.partTimeAvailability === 'AVAILABLE'
-                      ? `Internship: ₹${(studentEvidence.internshipAmount ?? 0).toLocaleString('en-IN')} • Part-time: ₹${(studentEvidence.partTimeAmount ?? 0).toLocaleString('en-IN')}`
+                      ? `Internship: ${
+                          studentEvidence.internshipAvailability === 'AVAILABLE' && studentEvidence.internshipAmount !== null
+                            ? `₹${studentEvidence.internshipAmount.toLocaleString('en-IN')}`
+                            : 'N/A'
+                        } • Part-time: ${
+                          studentEvidence.partTimeAvailability === 'AVAILABLE' && studentEvidence.partTimeAmount !== null
+                            ? `₹${studentEvidence.partTimeAmount.toLocaleString('en-IN')}`
+                            : 'N/A'
+                        }`
                       : 'Not applicable / None'}
                   </div>
                 </div>

@@ -23,7 +23,7 @@ import { StaggerList, StaggerItem } from '@/components/motion/StaggerList';
 import { MetricCard } from '@/components/shared/MetricCard';
 import { CreditScoreCard } from '@/components/shared/CreditScoreCard';
 import { AIInsightCard } from '@/components/shared/AIInsightCard';
-import { CashflowVolatilityChart } from '@/components/shared/CashflowVolatilityChart';
+import { CashflowVolatilityChart, type CashflowDataPoint } from '@/components/shared/CashflowVolatilityChart';
 import { ApplicationCard } from '@/components/shared/ApplicationCard';
 import { formatCurrency } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
@@ -40,6 +40,8 @@ import type {
   BorrowerProfile,
   CreditApplication,
   CreditAssessmentResult,
+  StudentFinancialEvidence,
+  StudentProfileDetails,
 } from '@/types';
 
 export default function UserDashboardPage() {
@@ -51,6 +53,9 @@ export default function UserDashboardPage() {
   const [applications, setApplications] = useState<CreditApplication[]>([]);
   const [latestAssessment, setLatestAssessment] = useState<CreditAssessmentResult | null>(null);
   const [rawProfileData, setRawProfileData] = useState<BackendApplicantProfile | null>(null);
+  const [cashflowSeries, setCashflowSeries] = useState<CashflowDataPoint[] | null>(null);
+  const [studentProfile, setStudentProfile] = useState<StudentProfileDetails | null>(null);
+  const [studentEvidence, setStudentEvidence] = useState<StudentFinancialEvidence | null>(null);
 
   const fetchDashboardData = useCallback(async () => {
     if (!user) return;
@@ -110,17 +115,57 @@ export default function UserDashboardPage() {
       // Sort newest first
       rawApps.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      // 3. Retrieve Latest Assessment if an application exists
+      // 3. Retrieve Latest Assessment & segment-specific evidence if an application exists
       let assessmentResult: CreditAssessmentResult | null = null;
+      const isStudentProfile =
+        rawProfile.applicant_segment === 'STUDENT' || rawProfile.work_type === 'STUDENT';
+
+      if (isStudentProfile) {
+        const stuProf = await api.getStudentProfile(rawProfile.id).catch(() => null);
+        setStudentProfile(stuProf);
+      } else {
+        setStudentProfile(null);
+      }
+
       if (rawApps.length > 0) {
         const latestApp = rawApps[0];
         try {
           const rawAssessment = await api.getLatestAssessmentByApplication(latestApp.id);
           assessmentResult = adaptAssessment(rawAssessment, adaptedProf.fullName);
         } catch {
-          // If no assessment has been generated yet for this application, continue gracefully
           assessmentResult = null;
         }
+
+        if (isStudentProfile || assessmentResult?.applicantSegment === 'STUDENT') {
+          const stuEvd = await api.getStudentEvidence(latestApp.id).catch(() => null);
+          setStudentEvidence(stuEvd);
+          setCashflowSeries(null);
+        } else {
+          setStudentEvidence(null);
+          try {
+            const signals = await api.getFinancialSignals(latestApp.id);
+            const latestSig = signals.length > 0 ? signals[signals.length - 1] : null;
+            const ts = latestSig?.telemetry_series;
+            if (ts && Array.isArray(ts.weekly_payouts) && ts.weekly_payouts.length > 0) {
+              const weeklyObl = Math.round(Number(latestSig?.existing_obligation || 0) / 4);
+              const pts: CashflowDataPoint[] = ts.weekly_payouts.map(
+                (p: { cycle_index?: number; net_amount?: number }, idx: number) => ({
+                  week: `W${p.cycle_index || idx + 1}`,
+                  inflow: Number(p.net_amount || 0),
+                  obligations: weeklyObl,
+                })
+              );
+              setCashflowSeries(pts);
+            } else {
+              setCashflowSeries(null);
+            }
+          } catch {
+            setCashflowSeries(null);
+          }
+        }
+      } else {
+        setStudentEvidence(null);
+        setCashflowSeries(null);
       }
 
       const adaptedApps = rawApps.map((a, idx) =>
@@ -188,8 +233,41 @@ export default function UserDashboardPage() {
 
   const displayName = profile?.fullName || user?.name || 'Applicant';
   const displayCity = profile?.city || 'India';
-  const workType = rawProfileData?.work_type || 'Gig Worker Partner';
-  const expMonths = rawProfileData?.experience_months ? `${rawProfileData.experience_months} mos` : 'Active';
+  const isStudent =
+    rawProfileData?.applicant_segment === 'STUDENT' ||
+    rawProfileData?.work_type === 'STUDENT' ||
+    latestAssessment?.applicantSegment === 'STUDENT';
+  const workType = isStudent
+    ? 'Student Thin-File Pathway'
+    : rawProfileData?.work_type || 'Gig Worker Partner';
+  const expMonths = isStudent
+    ? studentProfile?.courseOrProgramme || 'Academic Profile'
+    : rawProfileData?.experience_months
+    ? `${rawProfileData.experience_months} mos`
+    : 'Active';
+
+  const dynamicInsight = latestAssessment
+    ? latestAssessment.isInsufficientEvidence
+      ? isStudent
+        ? 'Evaluation paused: additional student enrolment or declared financial evidence is needed before a score can be computed.'
+        : 'Evaluation paused: minimum observation window is not yet met for deterministic risk scoring.'
+      : latestAssessment.riskLevel === 'LOWER_ESTIMATED RISK'
+      ? isStudent
+        ? 'Your declared academic continuity and available support records indicate strong coverage relative to monthly outflows (demo rubric).'
+        : 'Your observed payout cadence and recovery pattern indicate resilient cashflow stability (demo rubric).'
+      : latestAssessment.riskLevel === 'MODERATE_ESTIMATED RISK'
+      ? isStudent
+        ? 'Your declared student evidence supports an active evaluation with moderate margin relative to expenses (demo rubric).'
+        : 'Observed earnings show manageable variability; maintaining steady payouts and obligations can improve your standing (demo rubric).'
+      : isStudent
+      ? 'Current declared outflows exceed available recurring resources. Review support streams or expense details (demo rubric).'
+      : 'Elevated earnings volatility or higher obligation ratios are driving higher estimated risk under the demo rubric.'
+    : '';
+  const dynamicInsightDetail = latestAssessment
+    ? isStudent
+      ? 'Missing traditional credit history, zero earned income, and institution name are never penalized in the student thin-file rule rubric.'
+      : 'CREDORA evaluates deterministic cashflow consistency, payout regularity, and obligation ratio over synthetic demo observations.'
+    : '';
 
   return (
     <PageTransition className="space-y-6 sm:space-y-8 w-full pb-12">
@@ -239,8 +317,9 @@ export default function UserDashboardPage() {
 
             <div className="lg:col-span-5 flex flex-col justify-between gap-4">
               <AIInsightCard
-                insight="Your verified cashflow telemetry confirms continuous earning cycles with low debt obligations, qualifying you for alternative credit evaluation."
-                detail="Traditional bureaus heavily penalize off-peak weekly swings. CREDORA evaluates your verified recovery velocity and timely utility settlements."
+                title={isStudent ? 'Student Assessment Summary (Demo)' : 'Cashflow Assessment Summary (Demo)'}
+                insight={dynamicInsight}
+                detail={dynamicInsightDetail}
                 actionLabel="View Methodology"
               />
 
@@ -248,100 +327,181 @@ export default function UserDashboardPage() {
                 <div className="flex items-center justify-between text-sm">
                   <span className="font-semibold text-foreground flex items-center gap-1.5">
                     <ShieldCheck className="size-4 text-foreground-secondary" />
-                    <span>Alternative Data Health</span>
+                    <span>{isStudent ? 'Evidence Coverage' : 'Alternative Data Health'}</span>
                   </span>
                   <span className="font-semibold text-foreground font-mono">
-                    {latestAssessment.modelConfidence}% Confident
+                    {isStudent && latestAssessment.evidenceCoveragePct != null
+                      ? `${latestAssessment.evidenceCoveragePct}% Covered`
+                      : latestAssessment.modelConfidence != null
+                      ? `${latestAssessment.modelConfidence}% Confidence`
+                      : 'N/A'}
                   </span>
                 </div>
                 <p className="text-sm text-foreground-secondary leading-relaxed">
-                  Active alternative financial sources linked: UPI settlements, platform earnings stream, and utility bills.
+                  {isStudent
+                    ? 'Self-declared / synthetic student evidence: academic enrolment, scholarship/stipend/family support, and monthly expenses. Missing bureau history is treated neutrally.'
+                    : 'Synthetic demo observations: payout cycles, active work cadence, and declared monthly obligations.'}
                 </p>
               </Card>
             </div>
           </section>
 
-          {/* 3. KEY VOLATILITY STANDING METRIC CARDS */}
-          {latestAssessment.volatilityProfile && (
+          {/* 3. SEGMENT-SPECIFIC METRICS */}
+          {isStudent ? (
             <section className="space-y-3">
               <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground-secondary">
-                Financial Standing & Volatility Signals
+                Student Profile &amp; Declared Evidence Summary
               </h2>
-
-              <StaggerList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                <StaggerItem>
-                  <MetricCard
-                    title="Average Weekly Inflow"
-                    value={latestAssessment.volatilityProfile.averageWeeklyInflow}
-                    format={formatCurrency}
-                    pillLabel="Stable Trend"
-                    pillVariant="secondary"
-                    subtext="Platform earnings aggregated"
-                    icon={TrendingUp}
-                  />
-                </StaggerItem>
-
-                <StaggerItem>
-                  <MetricCard
-                    title="Repayment Punctuality"
-                    value={latestAssessment.volatilityProfile.repaymentHistoryRate}
-                    suffix="%"
-                    pillLabel="Punctual"
-                    pillVariant="secondary"
-                    subtext="Verified payment regularity"
-                    icon={ShieldCheck}
-                  />
-                </StaggerItem>
-
-                <StaggerItem>
-                  <MetricCard
-                    title="Shock Rebound Speed"
-                    value={10}
-                    suffix=" Days"
-                    pillLabel={
-                      latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
-                        ? `${Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)}% Recovery`
-                        : 'Uncalculated'
-                    }
-                    pillVariant="secondary"
-                    subtext="Average days to baseline earnings"
-                    icon={Zap}
-                  />
-                </StaggerItem>
-
-                <StaggerItem>
-                  <MetricCard
-                    title="Monthly Debt Load"
-                    value={latestAssessment.volatilityProfile.existingObligationsMonthly}
-                    format={formatCurrency}
-                    pillLabel="Manageable"
-                    pillVariant="outline"
-                    subtext="Calculated ongoing debt ratio"
-                  />
-                </StaggerItem>
-              </StaggerList>
-            </section>
-          )}
-
-          {/* 4. CASHFLOW VOLATILITY TRACKING CHART */}
-          {latestAssessment.volatilityProfile && (
-            <section className="space-y-3">
-              <div className="flex items-center justify-between">
-                <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground-secondary">
-                  Weekly Inflow Rhythm & Rebound Curve
-                </h2>
-                <span className="text-xs sm:text-sm text-foreground-secondary font-medium">Verified Telemetry</span>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <Card className="p-4 space-y-1 bg-surface border-border">
+                  <span className="text-xs text-foreground-secondary block">Institution</span>
+                  <div className="text-sm font-bold text-foreground">
+                    {studentProfile?.institutionName || 'Not provided'}
+                  </div>
+                  <span className="text-xs text-foreground-muted">
+                    {studentProfile ? studentProfile.enrolmentStatus.replace(/_/g, ' ') : 'Pending'}
+                  </span>
+                </Card>
+                <Card className="p-4 space-y-1 bg-surface border-border">
+                  <span className="text-xs text-foreground-secondary block">Scholarship / Stipend</span>
+                  <div className="text-sm font-bold font-mono text-foreground">
+                    {studentEvidence
+                      ? studentEvidence.scholarshipAvailability === 'AVAILABLE' && studentEvidence.scholarshipAmount != null
+                        ? `${formatCurrency(studentEvidence.scholarshipAmount)} (${studentEvidence.scholarshipFrequency})`
+                        : studentEvidence.stipendAvailability === 'AVAILABLE' && studentEvidence.stipendAmount != null
+                        ? `${formatCurrency(studentEvidence.stipendAmount)} (${studentEvidence.stipendFrequency})`
+                        : 'Unavailable / None'
+                      : 'Unavailable'}
+                  </div>
+                  <span className="text-xs text-foreground-muted">Self-declared / Demo</span>
+                </Card>
+                <Card className="p-4 space-y-1 bg-surface border-border">
+                  <span className="text-xs text-foreground-secondary block">Family Support (External)</span>
+                  <div className="text-sm font-bold font-mono text-foreground">
+                    {studentEvidence?.familySupportAvailability === 'AVAILABLE' && studentEvidence.familySupportAmount != null
+                      ? `${formatCurrency(studentEvidence.familySupportAmount)} (${studentEvidence.familySupportFrequency})`
+                      : studentEvidence?.familySupportAvailability || 'Unavailable'}
+                  </div>
+                  <span className="text-xs text-foreground-muted">Zero earned income is neutral</span>
+                </Card>
+                <Card className="p-4 space-y-1 bg-surface border-border">
+                  <span className="text-xs text-foreground-secondary block">Optional Liquid Buffer</span>
+                  <div className="text-sm font-bold font-mono text-foreground">
+                    {studentEvidence?.liquidBufferAmount != null
+                      ? formatCurrency(studentEvidence.liquidBufferAmount)
+                      : 'Unavailable (Neutral)'}
+                  </div>
+                  <span className="text-xs text-foreground-muted">Not penalized if absent</span>
+                </Card>
               </div>
-
-              <CashflowVolatilityChart
-                recoveryRate={
-                  latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
-                    ? Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
-                    : null
-                }
-                title="Verified UPI & Platform Cashflow Consistency"
-              />
             </section>
+          ) : (
+            <>
+              {latestAssessment.volatilityProfile && (
+                <section className="space-y-3">
+                  <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground-secondary">
+                    Financial Standing &amp; Volatility Signals
+                  </h2>
+
+                  <StaggerList className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <StaggerItem>
+                      <MetricCard
+                        title="Average Weekly Inflow"
+                        value={latestAssessment.volatilityProfile.averageWeeklyInflow}
+                        format={formatCurrency}
+                        pillLabel={
+                          latestAssessment.volatilityProfile.averageWeeklyInflow > 0
+                            ? 'Observed (Demo)'
+                            : 'Unavailable'
+                        }
+                        pillVariant="secondary"
+                        subtext="Derived from payout series"
+                        icon={TrendingUp}
+                      />
+                    </StaggerItem>
+
+                    <StaggerItem>
+                      <MetricCard
+                        title="Payout Regularity"
+                        value={latestAssessment.volatilityProfile.repaymentHistoryRate}
+                        suffix="%"
+                        pillLabel={
+                          latestAssessment.volatilityProfile.repaymentHistoryRate >= 75
+                            ? 'Regular'
+                            : latestAssessment.volatilityProfile.repaymentHistoryRate > 0
+                            ? 'Intermittent'
+                            : 'Unavailable'
+                        }
+                        pillVariant="secondary"
+                        subtext="Observed positive payout cycles"
+                        icon={ShieldCheck}
+                      />
+                    </StaggerItem>
+
+                    <StaggerItem>
+                      <MetricCard
+                        title="Dip Recovery Rate"
+                        value={
+                          latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                            ? Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
+                            : 0
+                        }
+                        suffix={
+                          latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null ? '%' : ''
+                        }
+                        pillLabel={
+                          latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                            ? 'Post-dip Rebound'
+                            : 'N/A (No dips)'
+                        }
+                        pillVariant="secondary"
+                        subtext="Computed from weekly payouts"
+                        icon={Zap}
+                      />
+                    </StaggerItem>
+
+                    <StaggerItem>
+                      <MetricCard
+                        title="Monthly Obligations"
+                        value={latestAssessment.volatilityProfile.existingObligationsMonthly}
+                        format={formatCurrency}
+                        pillLabel={
+                          latestAssessment.debtToIncome != null
+                            ? `${Math.round(latestAssessment.debtToIncome * 100)}% of Inflow`
+                            : 'Declared'
+                        }
+                        pillVariant="outline"
+                        subtext="Declared monthly fixed load"
+                      />
+                    </StaggerItem>
+                  </StaggerList>
+                </section>
+              )}
+
+              {/* 4. CASHFLOW VOLATILITY TRACKING CHART */}
+              {latestAssessment.volatilityProfile && cashflowSeries && cashflowSeries.length > 0 && (
+                <section className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-xs sm:text-sm font-semibold uppercase tracking-wider text-foreground-secondary">
+                      Weekly Inflow Rhythm &amp; Rebound Curve
+                    </h2>
+                    <span className="text-xs sm:text-sm text-foreground-secondary font-medium">
+                      Synthetic Demo Telemetry
+                    </span>
+                  </div>
+
+                  <CashflowVolatilityChart
+                    data={cashflowSeries}
+                    recoveryRate={
+                      latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                        ? Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
+                        : null
+                    }
+                    title="Weekly Platform Cashflow Consistency (Demo)"
+                  />
+                </section>
+              )}
+            </>
           )}
         </>
       ) : applications.length > 0 ? (
@@ -371,7 +531,9 @@ export default function UserDashboardPage() {
               No Credit Evaluations Yet
             </h2>
             <p className="text-sm text-foreground-secondary max-w-md mx-auto leading-relaxed">
-              Launch your first evaluation to verify gig income streams, analyze cashflow volatility rhythms, and generate an explainable credit assessment dossier.
+              {isStudent
+                ? 'Launch your first evaluation with student academic and support details to generate an explainable thin-file assessment.'
+                : 'Launch your first evaluation to review gig income streams, cashflow consistency, and generate an explainable assessment dossier.'}
             </p>
           </div>
           <Link href="/user/applications/new">
@@ -420,11 +582,16 @@ export default function UserDashboardPage() {
               </div>
 
               <ul className="space-y-3 text-sm text-foreground-secondary">
-                {(latestAssessment?.actionableRecommendations || [
-                  'Maintain consistent weekly active gig order volumes.',
-                  'Link recurring platform payout settlements to your primary account.',
-                  'Maintain timely payments for recurring micro-obligations and utility bills.',
-                ]).map((rec, i) => (
+                {(latestAssessment?.actionableRecommendations || (isStudent
+                  ? [
+                      'Keep declared education enrolment and support details up to date.',
+                      'Optional: declare a liquid buffer or prior repayment experience to increase evidence coverage.',
+                    ]
+                  : [
+                      'Maintain consistent weekly active gig order volumes.',
+                      'Keep recurring platform payout records up to date.',
+                      'Maintain balanced monthly fixed obligations relative to observed inflows.',
+                    ])).map((rec, i) => (
                   <li key={i} className="flex items-start gap-2.5 leading-relaxed">
                     <span className="size-5 rounded-full bg-surface-highlight border border-border text-foreground flex items-center justify-center font-bold text-xs shrink-0 mt-0.5">
                       {i + 1}

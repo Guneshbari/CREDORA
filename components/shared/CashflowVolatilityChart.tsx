@@ -61,6 +61,18 @@ export function CashflowVolatilityChart({
   const dotStroke = isDark ? '#08090A' : '#FFFFFF';
   const refLineColor = isDark ? '#71717A' : '#94A3B8';
 
+  const avgObligation = React.useMemo(() => {
+    const valid = data
+      .map((d) => d.obligations)
+      .filter((v) => typeof v === 'number' && Number.isFinite(v) && v > 0);
+    if (valid.length === 0) return 0;
+    return Math.round(valid.reduce((sum, v) => sum + v, 0) / valid.length);
+  }, [data]);
+  const obligationLabel =
+    avgObligation >= 1000
+      ? `Obligations (₹${(avgObligation / 1000).toFixed(avgObligation % 1000 === 0 ? 0 : 1)}k)`
+      : `Obligations (${formatCurrency(avgObligation)})`;
+
   return (
     <Card className={className}>
       {/* Header */}
@@ -143,18 +155,20 @@ export function CashflowVolatilityChart({
               }}
             />
 
-            <ReferenceLine
-              y={3500}
-              stroke={refLineColor}
-              strokeDasharray="4 4"
-              strokeOpacity={0.6}
-              label={{
-                value: 'Fixed Obligations (₹3.5k)',
-                fill: axisColor,
-                fontSize: 12,
-                position: 'insideTopRight',
-              }}
-            />
+            {avgObligation > 0 && (
+              <ReferenceLine
+                y={avgObligation}
+                stroke={refLineColor}
+                strokeDasharray="4 4"
+                strokeOpacity={0.6}
+                label={{
+                  value: obligationLabel,
+                  fill: axisColor,
+                  fontSize: 12,
+                  position: 'insideTopRight',
+                }}
+              />
+            )}
 
             <Area
               type="monotone"

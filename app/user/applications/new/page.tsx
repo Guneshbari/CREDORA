@@ -208,6 +208,17 @@ export default function NewApplicationPage() {
       let profile: BackendApplicantProfile;
       try {
         profile = await api.getApplicantByUserId(user.id);
+        // Propagate returning applicant edits into the existing centralized profile
+        await api.updateApplicantProfile(profile.id, {
+          applicant_segment: 'GIG_WORKER',
+          full_name: formData.fullName,
+          phone_number: formData.phone,
+          city: formData.city,
+          work_type: formData.employmentType,
+          experience_months: formData.tenureMonths,
+          declared_monthly_income: formData.averageMonthlyIncome,
+          preferred_loan_purpose: formData.purpose,
+        });
       } catch (err: unknown) {
         if (err instanceof ApiError && err.status === 404) {
           profile = await api.createApplicant({
