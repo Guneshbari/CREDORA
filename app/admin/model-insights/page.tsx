@@ -549,7 +549,7 @@ export default function AdminModelInsightsPage() {
             {/* Background track */}
             <div className="h-3 w-full rounded-full bg-surface border border-border overflow-hidden flex">
               <div className="w-[30%] bg-rose-500/20" title="Adverse Impact Zone (< 0.80)" />
-              <div className="w-[45%] bg-emerald-500/25 border-x border-emerald-500/40 relative flex items-center justify-center text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold" title="Equitable Corridor (0.80 - 1.25)">
+              <div className="w-[45%] bg-emerald-500/25 border-x border-emerald-500/40 relative flex items-center justify-center text-xs text-emerald-600 dark:text-emerald-400 font-mono font-bold" title="Equitable Corridor (0.80 - 1.25)">
                 Equitable Corridor (80% - 125%)
               </div>
               <div className="w-[25%] bg-rose-500/20" title="Adverse Impact Zone (> 1.25)" />
@@ -583,14 +583,14 @@ export default function AdminModelInsightsPage() {
                   onClick={() => setSelectedFairnessCategory(cat.id)}
                   className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                     isSelected
-                      ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
-                      : 'bg-surface-highlight text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-surface-elevated border border-border'
+                      ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                      : 'bg-surface-highlight text-foreground-secondary hover:text-primary hover:bg-primary/5 dark:hover:bg-surface-elevated border border-border'
                   }`}
                 >
                   <Icon className="size-3.5" />
                   <span>{cat.name}</span>
                   {catResult?.demographic_parity_ratio !== null && catResult?.demographic_parity_ratio !== undefined && (
-                    <Badge variant={isSelected ? "outline" : "secondary"} className="text-[10px] py-0 px-1.5 border-current font-mono">
+                    <Badge variant={isSelected ? "outline" : "secondary"} className="text-xs py-0 px-1.5 border-current font-mono">
                       DPR {catResult.demographic_parity_ratio.toFixed(2)}
                     </Badge>
                   )}
@@ -818,11 +818,11 @@ export default function AdminModelInsightsPage() {
                       <th className="py-3 px-4">Feature Name</th>
                       <th className="py-3 px-4 font-mono text-right">
                         Mean |SHAP|
-                        <span className="block text-[10px] font-normal normal-case text-foreground-secondary/70">Primary importance</span>
+                        <span className="block text-xs font-normal normal-case text-foreground-secondary/70">Primary importance</span>
                       </th>
                       <th className="py-3 px-4 font-mono text-right">
                         Mean SHAP
-                        <span className="block text-[10px] font-normal normal-case text-foreground-secondary/70">Signed direction</span>
+                        <span className="block text-xs font-normal normal-case text-foreground-secondary/70">Signed direction</span>
                       </th>
                       <th className="py-3 px-4">Direction</th>
                       <th className="py-3 px-4">Importance Bar</th>
@@ -850,7 +850,7 @@ export default function AdminModelInsightsPage() {
                           <td className="py-2.5 px-4 text-xs">
                             <Badge
                               variant={isRiskIncreasing ? 'riskHigher' : 'riskLower'}
-                              className="text-[10px] py-0 px-1.5 font-medium"
+                              className="text-xs py-0 px-1.5 font-medium"
                             >
                               {isRiskIncreasing ? '↑ Risk' : '↓ Risk'}
                             </Badge>

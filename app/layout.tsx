@@ -16,15 +16,14 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'CREDORA | Gig-Worker Alternative Credit Assessment Demo',
+  title: 'CREDORA | Alternative Credit Assessment Demo (Students & Gig Workers)',
   description:
-    'CREDORA local demonstration evaluating synthetic gig-worker cashflow patterns, platform resilience, and deterministic rule-based credit risk explanations.',
+    'CREDORA local demonstration evaluating synthetic cashflow patterns for gig workers and thin-file evidence for students using deterministic rule-based credit risk explanations.',
 };
 
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
-  maximumScale: 1,
   themeColor: '#08090A',
 };
 

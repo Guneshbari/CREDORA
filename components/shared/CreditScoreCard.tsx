@@ -33,7 +33,7 @@ export function CreditScoreCard({
             <Sparkles className="size-3.5 text-foreground" />
             <span>{isStudent ? 'Student Thin-File Evaluation' : 'Alternative Credit Evaluation'}</span>
             {assessment.thinFileStatus && (
-              <span className="px-2 py-0.5 rounded-full bg-surface-highlight border border-border text-[10px] font-mono text-foreground">
+              <span className="px-2 py-0.5 rounded-full bg-surface-highlight border border-border text-xs font-mono text-foreground">
                 {assessment.thinFileStatus.replace(/_/g, ' ')}
               </span>
             )}

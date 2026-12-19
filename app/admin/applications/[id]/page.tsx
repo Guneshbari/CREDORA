@@ -366,7 +366,7 @@ export default function AdminApplicationDetailPage({
   if (isLoading) {
     return (
       <div className="py-24 text-center space-y-4 max-w-md mx-auto">
-        <div className="size-10 rounded-full border-2 border-[#472393] border-t-transparent animate-spin mx-auto dark:border-foreground" />
+        <div className="size-10 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto dark:border-foreground" />
         <h2 className="text-base font-semibold text-foreground">Loading Credit Review Dossier...</h2>
         <p className="text-xs text-foreground-muted">Retrieving applicant signals, model telemetry, and review history.</p>
       </div>
@@ -1230,7 +1230,7 @@ export default function AdminApplicationDetailPage({
                   onClick={() => setReviewAction(btn.id as ReviewActionType)}
                   className={`p-3 rounded-2xl text-left border transition-all cursor-pointer ${
                     reviewAction === btn.id
-                      ? 'border-[#472393] bg-[#472393] text-white shadow-xs dark:border-foreground dark:bg-foreground dark:text-background'
+                      ? 'border-primary bg-primary text-primary-foreground shadow-xs '
                       : 'border-border bg-surface-highlight text-foreground-secondary hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
                   }`}
                 >
@@ -1261,7 +1261,7 @@ export default function AdminApplicationDetailPage({
                   onClick={() => setSelectedRisk(tier as RiskLevel)}
                   className={`p-2.5 rounded-xl text-xs sm:text-sm font-medium border text-center transition-all cursor-pointer ${
                     selectedRisk === tier
-                      ? 'border-[#472393] bg-[#472393] text-white font-semibold shadow-xs dark:border-foreground dark:bg-foreground dark:text-background'
+                      ? 'border-primary bg-primary text-primary-foreground font-semibold shadow-xs '
                       : 'border-border bg-surface-highlight text-foreground-secondary hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
                   }`}
                 >
@@ -1294,8 +1294,8 @@ export default function AdminApplicationDetailPage({
                       onClick={() => handleToggleItem(item)}
                       className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
                         isChecked
-                          ? 'bg-[#472393] text-white border-[#472393] font-semibold shadow-xs dark:bg-foreground dark:text-background dark:border-foreground'
-                          : 'bg-surface text-foreground-secondary border-border hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
+                          ? 'bg-primary text-primary-foreground border-primary font-semibold shadow-xs'
+                          : 'bg-surface text-foreground-secondary border-border hover:text-primary hover:border-primary/40'
                       }`}
                     >
                       {isChecked ? '✓ ' : '+ '}
@@ -1311,7 +1311,7 @@ export default function AdminApplicationDetailPage({
                   value={customItem}
                   onChange={(e) => setCustomItem(e.target.value)}
                   placeholder="Specify custom verification requirement..."
-                  className="flex-1 text-sm px-3.5 py-2 rounded-full bg-surface border border-border text-foreground focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0 placeholder:text-foreground-muted"
+                  className="flex-1 text-sm px-3.5 py-2 rounded-full bg-surface border border-border text-foreground focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring placeholder:text-foreground-muted"
                 />
                 <Button
                   type="button"
@@ -1342,7 +1342,7 @@ export default function AdminApplicationDetailPage({
               value={decisionNotes}
               onChange={(e) => setDecisionNotes(e.target.value)}
               placeholder="Record detailed credit review commentary regarding income volatility rebound dynamics, alternative micro-obligations, and justifications for risk tier classification..."
-              className="w-full text-sm p-3.5 rounded-2xl bg-surface-highlight/30 border border-border text-foreground focus:outline-none focus:border-[#472393] dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
+              className="w-full text-sm p-3.5 rounded-2xl bg-surface-highlight/30 border border-border text-foreground focus-visible:outline-none focus-visible:border-primary leading-relaxed resize-none placeholder:text-foreground-muted"
             />
           </div>
 
@@ -1489,18 +1489,18 @@ export default function AdminApplicationDetailPage({
                   key={a.id}
                   className={`p-4 rounded-xl border space-y-2.5 text-xs sm:text-sm ${
                     isCurrent
-                      ? 'bg-surface-highlight border-[#472393]/30 dark:border-border'
+                      ? 'bg-surface-highlight border-primary/30 dark:border-border'
                       : 'bg-surface-highlight/40 border-border'
                   }`}
                 >
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       {isCurrent && (
-                        <Badge variant="mint" className="text-[10px] px-1.5 py-0 font-semibold">
+                        <Badge variant="mint" className="text-xs px-1.5 py-0 font-semibold">
                           Current
                         </Badge>
                       )}
-                      <span className="font-mono text-foreground-secondary text-[10px] sm:text-xs">
+                      <span className="font-mono text-foreground-secondary text-xs sm:text-xs">
                         {assessedAt
                           ? new Date(assessedAt).toLocaleDateString('en-IN', {
                               month: 'short',
@@ -1511,11 +1511,11 @@ export default function AdminApplicationDetailPage({
                             })
                           : 'Unknown time'}
                       </span>
-                      <span className="text-foreground-secondary font-mono text-[10px] sm:text-xs">
+                      <span className="text-foreground-secondary font-mono text-xs sm:text-xs">
                         • {modelName} v{modelVersion}
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-foreground-secondary truncate max-w-[140px]" title={a.id}>
+                    <span className="font-mono text-xs text-foreground-secondary truncate max-w-[140px]" title={a.id}>
                       ID: {a.id.split('-')[0]}...
                     </span>
                   </div>
@@ -1525,7 +1525,7 @@ export default function AdminApplicationDetailPage({
                     <div className="flex items-baseline gap-1">
                       <span className="text-foreground-secondary">Score:</span>
                       {score !== null ? (
-                        <span className="font-mono font-semibold text-foreground">{score}<span className="text-foreground-secondary text-[10px]">/850</span></span>
+                        <span className="font-mono font-semibold text-foreground">{score}<span className="text-foreground-secondary text-xs">/850</span></span>
                       ) : (
                         <span className="font-mono text-foreground-secondary">UNRATED</span>
                       )}
@@ -1561,14 +1561,14 @@ export default function AdminApplicationDetailPage({
                       {keyFactors.slice(0, 4).map((factor, fi) => (
                         <span
                           key={fi}
-                          className="px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] text-foreground-secondary font-mono truncate max-w-[160px]"
+                          className="px-2 py-0.5 rounded-full bg-surface border border-border text-xs text-foreground-secondary font-mono truncate max-w-[160px]"
                           title={factor}
                         >
                           {factor}
                         </span>
                       ))}
                       {keyFactors.length > 4 && (
-                        <span className="text-[10px] text-foreground-secondary">+{keyFactors.length - 4} more</span>
+                        <span className="text-xs text-foreground-secondary">+{keyFactors.length - 4} more</span>
                       )}
                     </div>
                   )}
@@ -1577,7 +1577,7 @@ export default function AdminApplicationDetailPage({
             })}
           </div>
 
-          <p className="text-[10px] text-foreground-secondary text-right italic">
+          <p className="text-xs text-foreground-secondary text-right italic">
             Assessments shown in reverse-chronological order. All entries are read-only audit records.
           </p>
         </Card>

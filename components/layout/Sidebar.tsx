@@ -136,8 +136,8 @@ export function Sidebar({ portal }: SidebarProps) {
                 className={cn(
                   'flex items-center justify-between px-3.5 py-2.5 min-h-[44px] rounded-xl text-sm font-medium transition-all group',
                   isActive
-                    ? 'bg-[#F1ECFF] text-[#472393] border border-[rgba(71,35,147,0.16)] font-semibold shadow-2xs dark:bg-surface-elevated dark:text-foreground dark:border-border'
-                    : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F7F3FF] dark:hover:text-foreground dark:hover:bg-surface-highlight'
+                    ? 'bg-primary/10 text-primary border border-primary/20 font-semibold shadow-2xs dark:bg-surface-elevated dark:text-foreground dark:border-border'
+                    : 'text-foreground-secondary hover:text-primary hover:bg-primary/5 dark:hover:text-foreground dark:hover:bg-surface-highlight'
                 )}
               >
                 <div className="flex items-center gap-3 min-w-0">
@@ -145,8 +145,8 @@ export function Sidebar({ portal }: SidebarProps) {
                     className={cn(
                       'size-4.5 shrink-0 transition-colors',
                       isActive
-                        ? 'text-[#472393] dark:text-foreground'
-                        : 'text-foreground-secondary group-hover:text-[#472393] dark:group-hover:text-foreground'
+                        ? 'text-primary'
+                        : 'text-foreground-secondary group-hover:text-primary'
                     )}
                   />
                   <span className="truncate">{link.label}</span>
@@ -159,7 +159,7 @@ export function Sidebar({ portal }: SidebarProps) {
                 )}
 
                 {link.highlight && (
-                  <span className="size-2 rounded-full bg-[#472393] dark:bg-foreground shadow-xs animate-pulse shrink-0 ml-1.5" />
+                  <span className="size-2 rounded-full bg-primary shadow-xs animate-pulse shrink-0 ml-1.5" />
                 )}
               </Link>
             );

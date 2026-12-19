@@ -26,7 +26,7 @@ export function LandingNavbar() {
       <div className="flex items-center justify-between h-14 sm:h-16 px-4 sm:px-6 rounded-full bg-white/92 dark:bg-[#0D0E10]/85 backdrop-blur-md border border-[rgba(15,23,42,0.08)] dark:border-border shadow-[0_4px_16px_rgba(15,23,42,0.04)] dark:shadow-xs transition-colors duration-200">
         {/* Brand / Logo */}
         <Link href="/" className="flex items-center gap-2.5 group shrink-0">
-          <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-[#472393] text-white dark:bg-foreground dark:text-background font-black shadow-xs transition-transform group-hover:scale-105">
+          <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-xs transition-transform group-hover:scale-105">
             <Sparkles className="size-4" />
           </div>
           <div className="flex flex-col">
@@ -55,10 +55,10 @@ export function LandingNavbar() {
                 onBlur={() => setHoveredIdx(null)}
                 className={`relative px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#472393]/30 dark:focus-visible:ring-foreground/20 focus-visible:ring-offset-2 focus-visible:ring-offset-background ${
                   link.active
-                    ? 'text-[#472393] dark:text-foreground font-semibold'
+                    ? 'text-primary font-semibold'
                     : isHovered
-                    ? 'text-[#472393] dark:text-foreground'
-                    : 'text-[#472393] dark:text-foreground-secondary'
+                    ? 'text-primary'
+                    : 'text-primary-secondary'
                 }`}
               >
                 {/* Persistent active pill */}

@@ -94,7 +94,7 @@ export function AIInsightCard({
             {detail ? (
               <button
                 onClick={() => setExpanded(!expanded)}
-                className="text-xs sm:text-sm font-semibold text-foreground-secondary hover:text-[#472393] dark:hover:text-foreground flex items-center gap-1 cursor-pointer transition-colors"
+                className="text-xs sm:text-sm font-semibold text-foreground-secondary hover:text-primary flex items-center gap-1 cursor-pointer transition-colors"
               >
                 <span>{expanded ? 'Less context' : 'Why this insight?'}</span>
                 {expanded ? <ChevronUp className="size-3.5" /> : <ChevronDown className="size-3.5" />}

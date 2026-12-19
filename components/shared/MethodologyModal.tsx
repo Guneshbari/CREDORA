@@ -241,7 +241,7 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
             onClick={() => setActiveTab('all')}
             className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all cursor-pointer ${
               activeTab === 'all'
-                ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
+                ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                 : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-surface-highlight'
             }`}
           >
@@ -253,7 +253,7 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
               onClick={() => setActiveTab(sec.id as MethodologyPillarId)}
               className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap transition-all cursor-pointer ${
                 activeTab === sec.id
-                  ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
                   : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-surface-highlight'
               }`}
             >

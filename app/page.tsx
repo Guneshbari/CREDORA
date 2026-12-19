@@ -188,7 +188,7 @@ export default function HomePage() {
                 size="lg"
                 className="gap-2 font-semibold px-7 h-11 rounded-full cursor-pointer shadow-2xs hover:shadow-sm bg-white text-[#472393] border border-[rgba(71,35,147,0.22)] hover:bg-[#F6F2FF] hover:border-[rgba(71,35,147,0.35)] hover:-translate-y-0.5 transition-all duration-200 dark:bg-transparent dark:text-foreground dark:border-border dark:hover:bg-surface-elevated"
               >
-                <ShieldCheck className="size-4 text-[#472393] dark:text-foreground" />
+                <ShieldCheck className="size-4 text-primary" />
                 <span>Credit Reviewer</span>
               </Button>
             </Link>
@@ -348,8 +348,8 @@ export default function HomePage() {
                 onClick={() => setSelectedProfileKey(key)}
                 className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   selectedProfileKey === key
-                    ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
-                    : 'text-foreground-muted hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                    : 'text-foreground-muted hover:text-primary hover:bg-accent'
                 }`}
               >
                 {prof.role.split('(')[0].trim()}
@@ -360,8 +360,8 @@ export default function HomePage() {
               onClick={() => setSelectedProfileKey('student_thin_file')}
               className={`px-4 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                 selectedProfileKey === 'student_thin_file'
-                  ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
-                  : 'text-foreground-muted hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                  ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                  : 'text-foreground-muted hover:text-primary hover:bg-accent'
               }`}
             >
               Student Thin-File

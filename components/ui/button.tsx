@@ -37,7 +37,7 @@ const buttonVariants = cva(
         lg: 'h-11 gap-2.5 px-6 text-sm sm:text-base font-bold',
         pill: 'h-8.5 gap-2 px-4 text-xs sm:text-sm font-semibold',
         icon: 'size-9',
-        'icon-sm': 'size-7.5',
+        'icon-sm': 'size-9 sm:size-7.5',
       },
     },
     defaultVariants: {

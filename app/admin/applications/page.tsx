@@ -227,8 +227,8 @@ export default function AdminApplicationsPage() {
                 onClick={() => setStatusFilter(tab.id)}
                 className={`px-3 py-1.5 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   statusFilter === tab.id
-                    ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
-                    : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                    : 'text-foreground-secondary hover:text-primary hover:bg-accent'
                 }`}
               >
                 {tab.label}
@@ -248,7 +248,7 @@ export default function AdminApplicationsPage() {
             <select
               value={riskFilter}
               onChange={(e) => setRiskFilter(e.target.value)}
-              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
+              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="ALL">All Risk Tiers</option>
               <option value="LOWER_ESTIMATED RISK">Lower Estimated Risk</option>
@@ -263,7 +263,7 @@ export default function AdminApplicationsPage() {
               value={segmentFilter}
               onChange={(e) => setSegmentFilter(e.target.value)}
               aria-label="Filter by applicant segment"
-              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
+              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="ALL">All Segments</option>
               <option value="STUDENT">Student Thin-File</option>
@@ -274,7 +274,7 @@ export default function AdminApplicationsPage() {
             <select
               value={employmentFilter}
               onChange={(e) => setEmploymentFilter(e.target.value)}
-              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
+              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus-visible:outline-none focus-visible:border-primary focus-visible:ring-2 focus-visible:ring-ring"
             >
               <option value="ALL">All Employment Sectors</option>
               <option value="STUDENT">Student Thin-File</option>
@@ -296,7 +296,7 @@ export default function AdminApplicationsPage() {
                 setSegmentFilter('ALL');
                 setEmploymentFilter('ALL');
               }}
-              className="rounded-full text-xs h-7 text-foreground-muted hover:text-foreground"
+              className="rounded-full text-xs min-h-9 sm:min-h-7 h-7 text-foreground-muted hover:text-foreground"
             >
               Reset Filters
             </Button>
@@ -394,7 +394,7 @@ export default function AdminApplicationsPage() {
                       <td className="py-4 px-5 font-mono font-semibold text-foreground">
                         <Link
                           href={`/admin/applications/${app.id}`}
-                          className="hover:underline hover:text-[#472393] dark:hover:text-foreground flex items-center gap-1"
+                          className="hover:underline hover:text-primary flex items-center gap-1"
                         >
                           {app.id}
                         </Link>
@@ -406,7 +406,7 @@ export default function AdminApplicationsPage() {
                             <span className="font-semibold text-foreground">
                               {app.applicantName}
                             </span>
-                            <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                            <Badge variant="outline" className="text-xs py-0 px-1.5">
                               {app.applicantSegment === 'STUDENT' ? 'Student' : 'Gig Worker'}
                             </Badge>
                           </div>

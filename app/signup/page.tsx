@@ -118,15 +118,15 @@ function SignupFormContent() {
     <div className="relative min-h-screen w-full flex flex-col justify-between bg-background text-foreground transition-colors duration-200 overflow-x-hidden">
       {/* Background silk lines */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-35 dark:opacity-20">
-        <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/10 blur-3xl" />
-        <div className="absolute bottom-1/3 -left-32 w-96 h-96 rounded-full bg-gradient-to-tr from-purple-400/15 to-transparent blur-3xl" />
+        <div className="absolute -top-32 -right-32 w-96 h-96 rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/10 blur-2xl" />
+        <div className="absolute bottom-1/3 -left-32 w-96 h-96 rounded-full bg-gradient-to-tr from-purple-400/15 to-transparent blur-2xl" />
       </div>
 
       {/* Header */}
       <header className="relative z-10 w-full border-b border-border bg-surface/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#472393] text-white dark:bg-foreground dark:text-background font-black shadow-xs transition-transform group-hover:scale-105">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-xs transition-transform group-hover:scale-105">
               <Sparkles className="size-4" />
             </div>
             <div className="flex flex-col">
@@ -192,7 +192,7 @@ function SignupFormContent() {
                     className={cn(
                       'px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                       applicantSegment === 'GIG_WORKER'
-                        ? 'border-[#472393] bg-[#F5F1FF] text-[#472393] dark:border-foreground dark:bg-foreground/10 dark:text-foreground'
+                        ? 'border-primary bg-[#F5F1FF] text-[#472393] dark:border-foreground dark:bg-foreground/10 dark:text-foreground'
                         : 'border-border bg-surface-highlight/50 text-foreground-secondary hover:text-foreground'
                     )}
                   >
@@ -206,7 +206,7 @@ function SignupFormContent() {
                     className={cn(
                       'px-3 py-2 rounded-xl border text-xs font-semibold transition-all cursor-pointer',
                       applicantSegment === 'STUDENT'
-                        ? 'border-[#472393] bg-[#F5F1FF] text-[#472393] dark:border-foreground dark:bg-foreground/10 dark:text-foreground'
+                        ? 'border-primary bg-[#F5F1FF] text-[#472393] dark:border-foreground dark:bg-foreground/10 dark:text-foreground'
                         : 'border-border bg-surface-highlight/50 text-foreground-secondary hover:text-foreground'
                     )}
                   >
@@ -335,7 +335,7 @@ function SignupFormContent() {
 
       <footer className="relative z-10 w-full border-t border-border py-4 text-center">
         <p className="text-xs sm:text-sm text-foreground-secondary">
-          © 2026 CREDORA Protocol • Financial Inclusion for India&apos;s 15 Million Gig Workers
+          © 2026 CREDORA Demo • Alternative Credit Assessment for Students &amp; Gig Workers
         </p>
       </footer>
     </div>

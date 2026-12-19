@@ -417,9 +417,11 @@ export default function NewApplicationPage() {
             <Sparkles className="size-3 opacity-70" />
             <span>Guided Assessment Flow</span>
           </Badge>
-          <span className="text-xs font-mono font-semibold text-foreground-muted">
-            Step {currentStep} of 5
-          </span>
+          {selectedSegment !== 'STUDENT' && (
+            <span className="text-xs font-mono font-semibold text-foreground-muted">
+              Step {currentStep} of 5
+            </span>
+          )}
         </div>
 
         <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
@@ -485,7 +487,7 @@ export default function NewApplicationPage() {
               onClick={() => s.id < currentStep && setCurrentStep(s.id)}
               className={`flex flex-col items-center gap-1.5 p-2.5 rounded-2xl border transition-all cursor-pointer ${
                 isActive
-                  ? 'bg-[#472393] text-white border-[#472393] shadow-xs dark:bg-foreground dark:text-background dark:border-foreground'
+                  ? 'bg-[#472393] text-white border-primary shadow-xs dark:bg-foreground dark:text-background dark:border-foreground'
                   : isCompleted
                   ? 'bg-[#F5F1FF] border-[rgba(71,35,147,0.25)] text-[#472393] dark:bg-surface-highlight dark:border-border dark:text-foreground'
                   : 'bg-surface border-border text-foreground-muted opacity-60'
@@ -496,7 +498,7 @@ export default function NewApplicationPage() {
                   isActive
                     ? 'bg-white text-[#472393] dark:bg-background dark:text-foreground'
                     : isCompleted
-                    ? 'bg-[#472393] text-white dark:bg-foreground dark:text-background'
+                    ? 'bg-primary text-primary-foreground'
                     : 'bg-surface-highlight text-foreground-muted'
                 }`}
               >
@@ -619,7 +621,7 @@ export default function NewApplicationPage() {
                       onClick={() => updateField('employmentType', cat.id as ApplicationFormData['employmentType'])}
                       className={`p-3 rounded-2xl border text-xs font-medium text-center transition-all cursor-pointer ${
                         formData.employmentType === cat.id
-                          ? 'bg-[#472393] text-white font-semibold shadow-xs border-[#472393] dark:bg-foreground dark:text-background dark:border-foreground'
+                          ? 'bg-[#472393] text-white font-semibold shadow-xs border-primary dark:bg-foreground dark:text-background dark:border-foreground'
                           : 'bg-surface-highlight border-border text-foreground-muted hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
                       }`}
                     >
@@ -702,7 +704,7 @@ export default function NewApplicationPage() {
                       onClick={() => updateField('incomeFrequency', freq.id as ApplicationFormData['incomeFrequency'])}
                       className={`p-2.5 rounded-2xl border text-xs font-medium text-center transition-all cursor-pointer ${
                         formData.incomeFrequency === freq.id
-                          ? 'bg-[#472393] text-white font-semibold shadow-xs border-[#472393] dark:bg-foreground dark:text-background dark:border-foreground'
+                          ? 'bg-[#472393] text-white font-semibold shadow-xs border-primary dark:bg-foreground dark:text-background dark:border-foreground'
                           : 'bg-surface-highlight border-border text-foreground-muted hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
                       }`}
                     >

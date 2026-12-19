@@ -211,8 +211,8 @@ export default function AdminAnalyticsPage() {
                 onClick={() => handlePreset(t.id)}
                 className={`px-3 py-1 rounded-full text-xs font-medium transition-all cursor-pointer ${
                   timeRange === t.id
-                    ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
-                    : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                    ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                    : 'text-foreground-secondary hover:text-primary hover:bg-accent'
                 }`}
               >
                 {t.label}
@@ -231,7 +231,7 @@ export default function AdminAnalyticsPage() {
                   setStartDate(e.target.value);
                   setTimeRange('CUSTOM');
                 }}
-                className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs text-foreground focus-visible:outline-none cursor-pointer"
                 aria-label="Start Date"
                 data-testid="analytics-start-date"
               />
@@ -246,7 +246,7 @@ export default function AdminAnalyticsPage() {
                   setEndDate(e.target.value);
                   setTimeRange('CUSTOM');
                 }}
-                className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs text-foreground focus-visible:outline-none cursor-pointer"
                 aria-label="End Date"
                 data-testid="analytics-end-date"
               />
@@ -257,7 +257,7 @@ export default function AdminAnalyticsPage() {
               size="sm"
               onClick={() => handleApply()}
               disabled={isLoading}
-              className="h-8 rounded-xl text-xs px-3.5 bg-[#472393] hover:bg-[#3b1c7c] text-white dark:bg-foreground dark:text-background cursor-pointer gap-1.5"
+              className="h-8 rounded-xl text-xs px-3.5 bg-primary hover:bg-primary/90 text-primary-foreground cursor-pointer gap-1.5"
               data-testid="analytics-apply-button"
             >
               {isLoading ? (

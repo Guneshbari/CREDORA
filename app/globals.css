@@ -301,14 +301,18 @@
   }
 }
 
-/* Subtle theme transitions without layout shifts */
+/* Subtle theme transitions scoped to structural surfaces (avoids universal * repaint cost) */
 .theme-transition,
-.theme-transition * {
+.theme-transition header,
+.theme-transition main,
+.theme-transition aside,
+.theme-transition nav,
+.theme-transition .card-surface,
+.theme-transition .card-elevated,
+.theme-transition .card-floating {
   transition: background-color 200ms ease,
               border-color 200ms ease,
-              color 200ms ease,
-              fill 200ms ease,
-              stroke 200ms ease;
+              color 200ms ease;
 }
 
 /* Custom delicate scrollbar matching active theme */

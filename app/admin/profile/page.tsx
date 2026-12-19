@@ -165,7 +165,7 @@ export default function AdminProfilePage() {
           {/* Avatar */}
           <div className="relative size-16 sm:size-20 rounded-2xl bg-surface-highlight border border-border flex items-center justify-center text-xl sm:text-2xl font-bold text-foreground shrink-0">
             {officerInitials}
-            <div className="absolute -bottom-1 -right-1 size-5 rounded-full bg-[#472393] text-white flex items-center justify-center ring-4 ring-surface dark:bg-foreground dark:text-background">
+            <div className="absolute -bottom-1 -right-1 size-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center ring-4 ring-surface">
               <CheckCircle2 className="size-3.5 stroke-[3]" />
             </div>
           </div>
@@ -293,7 +293,7 @@ export default function AdminProfilePage() {
               type="button"
               onClick={() => setAlertQueue(!alertQueue)}
               className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                alertQueue ? 'bg-[#472393] dark:bg-foreground' : 'bg-surface-highlight border border-border'
+                alertQueue ? 'bg-primary' : 'bg-surface-highlight border border-border'
               }`}
             >
               <span
@@ -317,7 +317,7 @@ export default function AdminProfilePage() {
               type="button"
               onClick={() => setAlertMonsoon(!alertMonsoon)}
               className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                alertMonsoon ? 'bg-[#472393] dark:bg-foreground' : 'bg-surface-highlight border border-border'
+                alertMonsoon ? 'bg-primary' : 'bg-surface-highlight border border-border'
               }`}
             >
               <span
@@ -341,7 +341,7 @@ export default function AdminProfilePage() {
               type="button"
               onClick={() => setAlertFairness(!alertFairness)}
               className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer rounded-full border-2 border-transparent transition-colors duration-200 ease-in-out ${
-                alertFairness ? 'bg-[#472393] dark:bg-foreground' : 'bg-surface-highlight border border-border'
+                alertFairness ? 'bg-primary' : 'bg-surface-highlight border border-border'
               }`}
             >
               <span

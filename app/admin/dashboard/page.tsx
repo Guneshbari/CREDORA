@@ -186,6 +186,17 @@ export default function AdminDashboardPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!selectedCase) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setSelectedCase(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedCase]);
+
   const handleAcknowledgeAlert = async (alertId: string) => {
     try {
       await api.acknowledgeOperationalAlert(alertId);
@@ -879,8 +890,8 @@ export default function AdminDashboardPage() {
                   onClick={() => setStatusFilter(f.id)}
                   className={`px-3 py-1 rounded-full text-xs sm:text-sm font-medium cursor-pointer transition-all ${
                     statusFilter === f.id
-                      ? 'bg-[#472393] text-white font-semibold shadow-xs dark:bg-foreground dark:text-background'
-                      : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                      ? 'bg-primary text-primary-foreground font-semibold shadow-xs'
+                      : 'text-foreground-secondary hover:text-primary hover:bg-accent'
                   }`}
                 >
                   {f.label}
@@ -928,7 +939,7 @@ export default function AdminDashboardPage() {
                       <div className="space-y-0.5">
                         <div className="flex items-center gap-1.5">
                           <span className="text-sm font-semibold text-foreground">{item.applicantName}</span>
-                          <Badge variant="outline" className="text-[10px] py-0 px-1.5">
+                          <Badge variant="outline" className="text-xs py-0 px-1.5">
                             {item.applicantSegment === 'STUDENT' ? 'Student' : 'Gig Worker'}
                           </Badge>
                         </div>
@@ -998,12 +1009,17 @@ export default function AdminDashboardPage() {
 
       {/* 8. INTERACTIVE HUMAN-IN-THE-LOOP REVIEW MODAL */}
       {selectedCase && (
-        <div className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4">
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="review-modal-title"
+          className="fixed inset-0 z-50 bg-background/80 backdrop-blur-sm flex items-center justify-center p-4"
+        >
           <div className="bg-surface border border-border rounded-2xl max-w-xl w-full p-6 sm:p-7 shadow-2xl space-y-5 animate-in fade-in zoom-in-95 duration-200">
             <div className="flex items-start justify-between pb-3 border-b border-border">
               <div>
                 <div className="flex items-center gap-2">
-                  <h3 className="text-lg font-bold text-foreground">Reviewer Action</h3>
+                  <h3 id="review-modal-title" className="text-lg font-bold text-foreground">Reviewer Action</h3>
                   <Badge variant="outline" className="font-mono text-xs">
                     {selectedCase.id}
                   </Badge>
@@ -1014,8 +1030,10 @@ export default function AdminDashboardPage() {
               </div>
 
               <button
+                type="button"
+                aria-label="Close reviewer action dialog"
                 onClick={() => setSelectedCase(null)}
-                className="text-foreground-secondary hover:text-foreground p-1 rounded-lg cursor-pointer"
+                className="text-foreground-secondary hover:text-foreground p-1.5 rounded-lg cursor-pointer"
               >
                 <X className="size-5" />
               </button>
@@ -1057,7 +1075,7 @@ export default function AdminDashboardPage() {
                       onClick={() => setReviewAction(act.id as ReviewActionType)}
                       className={`p-2 rounded-xl text-xs sm:text-sm font-semibold border text-center transition-all cursor-pointer ${
                         reviewAction === act.id
-                          ? 'border-[#472393] bg-[#472393] text-white shadow-xs dark:border-foreground dark:bg-foreground dark:text-background'
+                          ? 'border-primary bg-primary text-primary-foreground shadow-xs '
                           : 'border-border bg-surface-highlight text-foreground-secondary hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
                       }`}
                     >
@@ -1077,7 +1095,7 @@ export default function AdminDashboardPage() {
                   value={reviewNotes}
                   onChange={(e) => setReviewNotes(e.target.value)}
                   placeholder="Record qualitative rationale on volatility rebound, micro-obligations, or supplementary items required..."
-                  className="w-full text-sm p-3 rounded-xl bg-surface-highlight/30 border border-border text-foreground focus:outline-none focus:border-[#472393] dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
+                  className="w-full text-sm p-3 rounded-xl bg-surface-highlight/30 border border-border text-foreground focus-visible:outline-none focus-visible:border-primary leading-relaxed resize-none placeholder:text-foreground-muted"
                 />
               </div>
 

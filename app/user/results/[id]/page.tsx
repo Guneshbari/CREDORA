@@ -469,7 +469,7 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
                 <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
                   <div className="flex justify-between">
                     <span className="font-semibold text-foreground">Scholarship</span>
-                    <Badge variant="outline" className="text-[10px]">{studentEvidence.scholarshipProvenance}</Badge>
+                    <Badge variant="outline" className="text-xs">{studentEvidence.scholarshipProvenance}</Badge>
                   </div>
                   <div className="font-mono text-foreground">
                     {studentEvidence.scholarshipAvailability === 'AVAILABLE' && studentEvidence.scholarshipAmount !== null
@@ -480,7 +480,7 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
                 <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
                   <div className="flex justify-between">
                     <span className="font-semibold text-foreground">Stipend</span>
-                    <Badge variant="outline" className="text-[10px]">{studentEvidence.stipendProvenance}</Badge>
+                    <Badge variant="outline" className="text-xs">{studentEvidence.stipendProvenance}</Badge>
                   </div>
                   <div className="font-mono text-foreground">
                     {studentEvidence.stipendAvailability === 'AVAILABLE' && studentEvidence.stipendAmount !== null
@@ -491,7 +491,7 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
                 <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
                   <div className="flex justify-between">
                     <span className="font-semibold text-foreground">Internship / Part-Time</span>
-                    <Badge variant="outline" className="text-[10px]">{studentEvidence.internshipProvenance}</Badge>
+                    <Badge variant="outline" className="text-xs">{studentEvidence.internshipProvenance}</Badge>
                   </div>
                   <div className="font-mono text-foreground">
                     {studentEvidence.internshipAvailability === 'AVAILABLE' || studentEvidence.partTimeAvailability === 'AVAILABLE'
@@ -510,7 +510,7 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
                 <div className="p-3 rounded-xl bg-surface-elevated border border-border space-y-1">
                   <div className="flex justify-between">
                     <span className="font-semibold text-foreground">Family Support (External)</span>
-                    <Badge variant="outline" className="text-[10px]">{studentEvidence.familySupportProvenance}</Badge>
+                    <Badge variant="outline" className="text-xs">{studentEvidence.familySupportProvenance}</Badge>
                   </div>
                   <div className="font-mono text-foreground">
                     {studentEvidence.familySupportAvailability === 'AVAILABLE' && studentEvidence.familySupportAmount !== null

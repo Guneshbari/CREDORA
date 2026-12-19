@@ -74,8 +74,8 @@ export function MobileNav() {
               className={cn(
                 'flex flex-col items-center justify-center py-1 px-3 rounded-full text-xs font-semibold transition-colors',
                 isActive
-                  ? 'text-[#472393] font-bold dark:text-foreground'
-                  : 'text-foreground-secondary hover:text-[#472393] dark:hover:text-foreground'
+                  ? 'text-primary font-bold'
+                  : 'text-foreground-secondary hover:text-primary'
               )}
             >
               <Icon className="size-4.5 mb-0.5" />

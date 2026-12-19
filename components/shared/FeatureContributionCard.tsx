@@ -66,7 +66,7 @@ export function FeatureContributionCard({
                     className={cn(
                       'h-full rounded-full transition-all duration-500',
                       isPositive
-                        ? 'bg-[#472393] dark:bg-foreground'
+                        ? 'bg-primary'
                         : 'bg-foreground-secondary/40'
                     )}
                     style={{ width: `${percentageWidth}%` }}

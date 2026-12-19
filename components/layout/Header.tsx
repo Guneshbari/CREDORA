@@ -140,7 +140,7 @@ export function Header() {
         {/* Brand / Logo */}
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-[#472393] text-white dark:bg-foreground dark:text-background font-black shadow-2xs transition-transform group-hover:scale-105">
+            <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-2xs transition-transform group-hover:scale-105">
               <Sparkles className="size-4" />
             </div>
             <div className="flex flex-col">
@@ -223,7 +223,7 @@ export function Header() {
             >
               <Bell className="size-4" />
               {unreadCount > 0 && (
-                <span className="absolute top-2 right-2 size-2 rounded-full bg-[#472393] dark:bg-foreground ring-2 ring-surface animate-pulse" />
+                <span className="absolute top-2 right-2 size-2 rounded-full bg-primary ring-2 ring-surface animate-pulse" />
               )}
             </Button>
 
@@ -246,7 +246,7 @@ export function Header() {
                     <button
                       type="button"
                       onClick={markAllRead}
-                      className="text-xs font-semibold text-[#472393] dark:text-foreground hover:underline cursor-pointer"
+                      className="text-xs font-semibold text-primary hover:underline cursor-pointer"
                     >
                       Mark all read
                     </button>
@@ -267,7 +267,7 @@ export function Header() {
                         className={cn(
                           'size-2 rounded-full mt-1.5 shrink-0',
                           n.unread
-                            ? 'bg-[#472393] dark:bg-foreground'
+                            ? 'bg-primary'
                             : 'bg-transparent'
                         )}
                       />
@@ -295,7 +295,7 @@ export function Header() {
           <div className="flex items-center gap-1.5">
             <Link href={isReviewer ? '/admin/profile' : '/user/profile'}>
               <div className="flex items-center gap-2 pl-2 pr-3 py-1 rounded-full bg-surface-elevated border border-border hover:border-border-strong transition-colors cursor-pointer">
-                <div className="size-6.5 rounded-full bg-[#472393] text-white dark:bg-foreground dark:text-background flex items-center justify-center font-bold text-xs">
+                <div className="size-6.5 rounded-full bg-primary text-primary-foreground flex items-center justify-center font-bold text-xs">
                   <User className="size-3.5" />
                 </div>
                 <span className="text-sm font-medium text-foreground-secondary hidden sm:inline">

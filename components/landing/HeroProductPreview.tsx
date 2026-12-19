@@ -48,7 +48,7 @@ export function HeroProductPreview() {
     <div className="relative w-full pt-1 sm:pt-2 pb-2 flex flex-col items-center justify-center">
       {/* Subtle ambient light behind phone (restrained, non-neon, behind phone) */}
       <div
-        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] sm:w-[600px] lg:w-[680px] h-[480px] sm:h-[580px] lg:h-[640px] bg-[rgba(148,163,184,0.08)] dark:bg-white/[0.03] blur-3xl pointer-events-none rounded-full -z-10"
+        className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[480px] sm:w-[600px] lg:w-[680px] h-[480px] sm:h-[580px] lg:h-[640px] bg-[rgba(148,163,184,0.08)] dark:bg-white/[0.03] blur-2xl pointer-events-none rounded-full -z-10"
         aria-hidden="true"
       />
 
@@ -163,7 +163,7 @@ export function HeroProductPreview() {
               className="relative w-full h-full rounded-[36px] bg-[#F8FAFC] dark:bg-[#090A0B] border border-[rgba(15,23,42,0.08)] dark:border-white/[0.08] overflow-hidden text-[#0F172A] dark:text-foreground flex flex-col pt-2.5 pb-2 px-3.5 sm:px-4 shadow-[inset_0_1px_2px_rgba(255,255,255,0.8),inset_0_-2px_4px_rgba(0,0,0,0.1)] dark:shadow-[inset_0_1px_2px_rgba(255,255,255,0.08),inset_0_-2px_4px_rgba(0,0,0,0.4)] transition-colors duration-200"
             >
               {/* 1. Dynamic Island Notch & Status Bar (~20px) */}
-              <div className="w-full flex items-center justify-between text-[10px] font-semibold text-[#64748B] dark:text-foreground-muted pb-0.5 px-0.5 shrink-0">
+              <div className="w-full flex items-center justify-between text-xs font-semibold text-[#64748B] dark:text-foreground-muted pb-0.5 px-0.5 shrink-0">
                 <span className="font-mono">9:41</span>
                 <div className="h-4.5 w-20 rounded-full bg-black border border-white/10 flex items-center justify-end px-2 gap-1.5 shadow-xs">
                   <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
@@ -178,7 +178,7 @@ export function HeroProductPreview() {
               {/* 2. In-App Header (~24px) */}
               <div className="pt-0.5 pb-1.5 flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] dark:border-border/80 shrink-0">
                 <div className="flex items-center gap-1.5">
-                  <div className="size-5 rounded-md bg-[#472393] text-white dark:bg-foreground dark:text-background flex items-center justify-center font-black text-[10px]">
+                  <div className="size-5 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-black text-xs">
                     <Sparkles className="size-3" />
                   </div>
                   <span className="text-[11px] font-extrabold tracking-tight font-mono text-[#0F172A] dark:text-foreground">
@@ -310,7 +310,7 @@ export function HeroProductPreview() {
                 {/* 7. Alternative Assessment & Cashflow Chart Section (~50-54px) */}
                 <div className="mt-2 sm:mt-2.5 pt-1.5 border-t border-[rgba(15,23,42,0.08)] dark:border-border/70 space-y-1 shrink-0">
                   <div className="flex items-center justify-between">
-                    <span className="text-[#0F172A] dark:text-foreground font-semibold flex items-center gap-1.5 text-[9.5px] sm:text-[10px]">
+                    <span className="text-[#0F172A] dark:text-foreground font-semibold flex items-center gap-1.5 text-[9.5px] sm:text-xs">
                       <Activity className="size-3 text-[#64748B] dark:text-foreground-muted" />
                       Alternative Assessment
                     </span>
@@ -341,7 +341,7 @@ export function HeroProductPreview() {
                 {/* 8. Signal Coverage Mini Row (~44-46px) */}
                 <div className="mt-2 sm:mt-2.5 p-1.5 sm:p-2 rounded-lg bg-white dark:bg-white/[0.025] border border-[rgba(15,23,42,0.08)] dark:border-border/70 shrink-0 shadow-2xs">
                   <div className="flex items-center justify-between mb-1.5 px-0.5">
-                    <span className="font-bold text-[9.5px] sm:text-[10px] text-[#0F172A] dark:text-foreground flex items-center gap-1.5">
+                    <span className="font-bold text-[9.5px] sm:text-xs text-[#0F172A] dark:text-foreground flex items-center gap-1.5">
                       <ShieldCheck className="size-3 text-emerald-500" />
                       Signal Coverage
                     </span>
@@ -430,14 +430,14 @@ export function HeroProductPreview() {
           >
             <div className="flex items-center justify-between pb-0.5">
               <div className="flex items-center gap-2">
-                <div className="size-7 rounded-xl bg-[#F6F2FF] hover:bg-[#EDE9FE] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-[#472393] dark:text-foreground shadow-2xs transition-colors">
+                <div className="size-7 rounded-xl bg-[#F6F2FF] hover:bg-[#EDE9FE] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-primary shadow-2xs transition-colors">
                   <Sparkles className="size-3.5" />
                 </div>
                 <span className="text-xs sm:text-sm font-bold text-[#172033] dark:text-foreground tracking-wide font-mono">
                   Trends & Insight
                 </span>
               </div>
-              <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#F6F2FF] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border text-[#472393] dark:text-foreground-secondary font-semibold">
+              <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#F6F2FF] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border text-primary-secondary font-semibold">
                 AI
               </span>
             </div>
@@ -455,7 +455,7 @@ export function HeroProductPreview() {
                 className="rounded-full text-xs sm:text-sm gap-1.5 h-8 px-3.5 cursor-pointer bg-white text-[#472393] border border-[rgba(71,35,147,0.22)] hover:bg-[#F6F2FF] hover:border-[rgba(71,35,147,0.35)] dark:bg-transparent dark:text-foreground dark:border-border"
               >
                 <span>View Breakdown</span>
-                <ArrowRight className="size-3 text-[#472393] dark:text-foreground" />
+                <ArrowRight className="size-3 text-primary" />
               </Button>
               <span className="text-xs text-[#334155] dark:text-foreground-secondary font-mono font-medium">Explainable AI</span>
             </div>
@@ -496,7 +496,7 @@ export function HeroProductPreview() {
 
         <div className="flex-1 rounded-2xl bg-white/96 dark:bg-[#121416] border border-[rgba(71,85,105,0.14)] dark:border-white/[0.12] p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.06),0_2px_6px_rgba(15,23,42,0.04)] dark:shadow-sm flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="size-8 rounded-xl bg-[#F6F2FF] hover:bg-[#EDE9FE] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-[#472393] dark:text-foreground shrink-0 transition-colors">
+            <div className="size-8 rounded-xl bg-[#F6F2FF] hover:bg-[#EDE9FE] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-primary shrink-0 transition-colors">
               <Sparkles className="size-4" />
             </div>
             <div>

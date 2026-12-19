@@ -256,8 +256,8 @@ function LoginFormContent() {
     <div className="relative min-h-screen w-full flex flex-col justify-between bg-background text-foreground transition-colors duration-200 overflow-x-hidden">
       {/* Subtle Background Silk Line Motifs */}
       <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-35 dark:opacity-20">
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/10 blur-3xl" />
-        <div className="absolute top-1/2 -right-32 w-96 h-96 rounded-full bg-gradient-to-bl from-purple-400/15 to-transparent blur-3xl" />
+        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/10 blur-2xl" />
+        <div className="absolute top-1/2 -right-32 w-96 h-96 rounded-full bg-gradient-to-bl from-purple-400/15 to-transparent blur-2xl" />
         <svg
           className="absolute inset-0 w-full h-full stroke-foreground/[0.04] dark:stroke-white/[0.04]"
           xmlns="http://www.w3.org/2000/svg"
@@ -271,7 +271,7 @@ function LoginFormContent() {
       <header className="relative z-10 w-full border-b border-border bg-surface/80 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#472393] text-white dark:bg-foreground dark:text-background font-black shadow-xs transition-transform group-hover:scale-105">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-xs transition-transform group-hover:scale-105">
               <Sparkles className="size-4" />
             </div>
             <div className="flex flex-col">
@@ -317,7 +317,7 @@ function LoginFormContent() {
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeRole === 'applicant'
                   ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
-                  : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                  : 'text-foreground-secondary hover:text-primary hover:bg-accent'
               }`}
             >
               <User className="size-4" />
@@ -332,7 +332,7 @@ function LoginFormContent() {
               className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeRole === 'reviewer'
                   ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
-                  : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+                  : 'text-foreground-secondary hover:text-primary hover:bg-accent'
               }`}
             >
               <ShieldCheck className="size-4" />
@@ -497,7 +497,7 @@ function LoginFormContent() {
           <div className="w-full rounded-2xl border border-border bg-surface-elevated p-4 sm:p-5 shadow-xs space-y-3 transition-colors duration-200">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-[#472393] text-white dark:bg-foreground dark:text-background text-xs font-black">
+                <div className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground text-xs font-black">
                   ⚡
                 </div>
                 <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-foreground">
