@@ -16,6 +16,7 @@ import {
 import { cn } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { useAuth } from '@/components/auth/AuthContext';
+import { getSegmentNavigationLabels } from '@/lib/auth/accessControl';
 import { api } from '@/lib/api';
 
 interface NavLinkItem {
@@ -32,9 +33,10 @@ interface SidebarProps {
 
 export function Sidebar({ portal }: SidebarProps) {
   const pathname = usePathname();
-  const { user, role } = useAuth();
+  const { user, role, applicantSegment } = useAuth();
   const userRole = (user?.role || role)?.toUpperCase();
-  const effectivePortal = userRole === 'APPLICANT' ? 'user' : userRole === 'REVIEWER' ? 'admin' : portal;
+  const effectivePortal = userRole === 'APPLICANT' ? 'user' : userRole === 'REVIEWER' || userRole === 'ADMIN' ? 'admin' : portal;
+  const segLabels = getSegmentNavigationLabels(effectivePortal === 'user' ? applicantSegment : null);
 
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [latestAppId, setLatestAppId] = useState<string | null>(null);
@@ -86,15 +88,15 @@ export function Sidebar({ portal }: SidebarProps) {
   }, [effectivePortal, user?.id]);
 
   const userLinks: NavLinkItem[] = [
-    { href: '/user/dashboard', label: 'Applicant Dashboard', icon: Home },
-    { href: '/user/applications', label: 'My Applications', icon: FileText },
-    { href: '/user/applications/new', label: 'New Application', icon: PlusCircle, highlight: true },
+    { href: '/user/dashboard', label: segLabels.dashboardLabel, icon: Home },
+    { href: '/user/applications', label: segLabels.applicationsLabel, icon: FileText },
+    { href: '/user/applications/new', label: segLabels.newApplicationLabel, icon: PlusCircle, highlight: true },
     {
       href: latestAppId ? `/user/results/${latestAppId}` : '/user/results',
-      label: 'Assessment Report',
+      label: segLabels.reportLabel,
       icon: BarChart3,
     },
-    { href: '/user/profile', label: 'Applicant Profile', icon: User },
+    { href: '/user/profile', label: segLabels.profileLabel, icon: User },
   ];
 
   const adminLinks: NavLinkItem[] = [
@@ -118,7 +120,7 @@ export function Sidebar({ portal }: SidebarProps) {
       <div className="space-y-5">
         <div className="px-3 pt-1">
           <span className="text-xs font-bold uppercase tracking-wider text-foreground-secondary">
-            {effectivePortal === 'admin' ? 'Credit Review Rail' : 'Applicant Workspace'}
+            {effectivePortal === 'admin' ? 'Credit Review Rail' : segLabels.workspaceTitle}
           </span>
         </div>
 
@@ -186,7 +188,7 @@ export function Sidebar({ portal }: SidebarProps) {
                 {user?.name?.trim() || (effectivePortal === 'admin' ? 'Reviewer' : 'Applicant')}
               </span>
               <span className="text-xs text-foreground-secondary truncate">
-                {effectivePortal === 'admin' ? 'Reviewer' : 'Demo Applicant'}
+                {effectivePortal === 'admin' ? 'Reviewer' : segLabels.roleBadge}
               </span>
             </div>
           </div>

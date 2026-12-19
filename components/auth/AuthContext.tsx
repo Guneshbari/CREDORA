@@ -14,6 +14,12 @@ import React, { createContext, useContext, useState, useEffect, useCallback } fr
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import {
+  getAuthenticatedAccessContext,
+  type AccessContext,
+  type SegmentResolutionStatus,
+} from '@/lib/auth/accessControl';
+import {
+  ApplicantSegment,
   UserRole as CanonicalUserRole,
   PortalRole,
   normalizeUserRole,
@@ -53,6 +59,10 @@ interface AuthContextValue {
   user: AuthUser | null;
   role: BackendUserRole | null;
   portalRole: PortalRole | null;
+  applicantSegment: ApplicantSegment | null;
+  segmentStatus: SegmentResolutionStatus;
+  profileId: string | null;
+  accessContext: AccessContext;
   isAuthenticated: boolean;
   isLoading: boolean;
   login: (
@@ -70,10 +80,20 @@ interface AuthContextValue {
   logout: () => void;
 }
 
+const EMPTY_ACCESS_CONTEXT: AccessContext = getAuthenticatedAccessContext({
+  user: null,
+  profile: null,
+  hasStudentProfile: false,
+});
+
 const AuthContext = createContext<AuthContextValue>({
   user: null,
   role: null,
   portalRole: null,
+  applicantSegment: null,
+  segmentStatus: 'NOT_APPLICABLE',
+  profileId: null,
+  accessContext: EMPTY_ACCESS_CONTEXT,
   isAuthenticated: false,
   isLoading: true,
   login: async () => {
@@ -136,8 +156,35 @@ function formatUserFromResponse(res: UserResponse, storedName?: string): AuthUse
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [accessContext, setAccessContext] = useState<AccessContext>(EMPTY_ACCESS_CONTEXT);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+
+  const resolveAuthoritativeAccess = useCallback(async (authUser: AuthUser | null): Promise<AccessContext> => {
+    if (!authUser) return EMPTY_ACCESS_CONTEXT;
+    if (authUser.role !== 'APPLICANT') {
+      return getAuthenticatedAccessContext({
+        user: authUser,
+        profile: null,
+        hasStudentProfile: false,
+      });
+    }
+    try {
+      const profile = await api.getApplicantByUserId(authUser.id);
+      const stuProfile = await api.getStudentProfile(profile.id).catch(() => null);
+      return getAuthenticatedAccessContext({
+        user: authUser,
+        profile,
+        hasStudentProfile: Boolean(stuProfile),
+      });
+    } catch {
+      return getAuthenticatedAccessContext({
+        user: authUser,
+        profile: null,
+        hasStudentProfile: false,
+      });
+    }
+  }, []);
 
   // Load demo session from local CREDORA store on initial mount
   useEffect(() => {
@@ -179,7 +226,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           } catch {}
 
           const authUser = formatUserFromResponse(profile, cachedName);
+          const resolvedCtx = await resolveAuthoritativeAccess(authUser);
+          if (!isMounted) return;
           setUser(authUser);
+          setAccessContext(resolvedCtx);
           localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authUser));
           setSessionCookie(authUser.role);
         } catch (err: unknown) {
@@ -192,6 +242,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             localStorage.removeItem(AUTH_SESSION_KEY);
             localStorage.removeItem('credora_session');
             setUser(null);
+            setAccessContext(EMPTY_ACCESS_CONTEXT);
             setSessionCookie(null);
           } else {
             // Backend unreachable (e.g. temporary network offline): check cached session
@@ -200,13 +251,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               if (cached) {
                 const parsed: AuthUser = JSON.parse(cached);
                 setUser(parsed);
+                setAccessContext(await resolveAuthoritativeAccess(parsed));
                 setSessionCookie(parsed.role);
               } else {
                 setUser(null);
+                setAccessContext(EMPTY_ACCESS_CONTEXT);
                 setSessionCookie(null);
               }
             } catch {
               setUser(null);
+              setAccessContext(EMPTY_ACCESS_CONTEXT);
               setSessionCookie(null);
             }
           }
@@ -214,6 +268,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       } catch {
         if (isMounted) {
           setUser(null);
+          setAccessContext(EMPTY_ACCESS_CONTEXT);
           setSessionCookie(null);
         }
       } finally {
@@ -226,7 +281,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [resolveAuthoritativeAccess]);
 
   const login = useCallback(
     async (
@@ -297,7 +352,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           station: tokenResp.role === 'REVIEWER' ? 'Desk 04 • Tier-1 Institutional Review' : undefined,
         };
 
+        const resolvedCtx = await resolveAuthoritativeAccess(authUser);
         setUser(authUser);
+        setAccessContext(resolvedCtx);
         if (typeof window !== 'undefined') {
           localStorage.setItem(AUTH_TOKEN_KEY, tokenResp.access_token);
           localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authUser));
@@ -323,7 +380,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Authentication request failed. Please check network connection.');
       }
     },
-    []
+    [resolveAuthoritativeAccess]
   );
 
   const signup = useCallback(
@@ -408,7 +465,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           title: 'Applicant',
         };
 
+        const resolvedCtx = await resolveAuthoritativeAccess(authUser);
         setUser(authUser);
+        setAccessContext(resolvedCtx);
         if (typeof window !== 'undefined') {
           localStorage.setItem(AUTH_TOKEN_KEY, tokenResp.access_token);
           localStorage.setItem(AUTH_SESSION_KEY, JSON.stringify(authUser));
@@ -439,12 +498,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         throw new Error('Registration failed. Please verify your details and try again.');
       }
     },
-    []
+    [resolveAuthoritativeAccess]
   );
 
   const logout = useCallback(() => {
     api.logout();
     setUser(null);
+    setAccessContext(EMPTY_ACCESS_CONTEXT);
     if (typeof window !== 'undefined') {
       localStorage.removeItem(AUTH_TOKEN_KEY);
       localStorage.removeItem(AUTH_SESSION_KEY);
@@ -461,6 +521,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         user,
         role: user ? user.role : null,
         portalRole: user ? user.portalRole : null,
+        applicantSegment: accessContext.applicantSegment,
+        segmentStatus: accessContext.segmentStatus,
+        profileId: accessContext.profileId,
+        accessContext,
         isAuthenticated: !!user,
         isLoading,
         login,

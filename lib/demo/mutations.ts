@@ -7,6 +7,7 @@ import type {
   StudentProfileDetails,
   ThinFileDeclaration,
 } from '@/types';
+import { assertSegmentCompatible } from '@/lib/auth/accessControl';
 import type {
   BackendApplicantProfileCreate,
   BackendApplicantProfileResponse,
@@ -563,6 +564,18 @@ export function recordFinancialSignalObservation(
 
   updateDemoState((state) => {
     const nowIso = new Date().toISOString();
+    const linkedApp = state.applications.find((a) => a.id === applicationId);
+    const targetProfileId = input.applicant_profile_id ?? linkedApp?.applicant_profile_id ?? null;
+    if (targetProfileId) {
+      const targetProfile = state.applicantProfiles.find((p) => p.id === targetProfileId) ?? null;
+      if (targetProfile) {
+        assertSegmentCompatible(
+          'GIG_WORKER',
+          targetProfile,
+          Boolean(state.studentProfiles?.[targetProfile.id])
+        );
+      }
+    }
     const existingIdx = state.financialSignals.findIndex(
       (s) => s.application_id === applicationId && s.source === input.source
     );
@@ -953,6 +966,16 @@ export function upsertStudentProfileRecord(
     const nowIso = new Date().toISOString();
     saved = details;
 
+    const targetProfile =
+      state.applicantProfiles.find((p) => p.id === details.applicantProfileId) ?? null;
+    if (targetProfile) {
+      assertSegmentCompatible(
+        'STUDENT',
+        targetProfile,
+        Boolean(state.studentProfiles?.[targetProfile.id])
+      );
+    }
+
     const nextProfiles = state.applicantProfiles.map((p) =>
       p.id === details.applicantProfileId
         ? {
@@ -1005,6 +1028,15 @@ export function recordStudentEvidenceObservation(
 
   updateDemoState((state) => {
     const nowIso = new Date().toISOString();
+    const targetProfile =
+      state.applicantProfiles.find((p) => p.id === evidence.applicantProfileId) ?? null;
+    if (targetProfile) {
+      assertSegmentCompatible(
+        'STUDENT',
+        targetProfile,
+        Boolean(state.studentProfiles?.[targetProfile.id])
+      );
+    }
     const records = state.studentEvidenceRecords || [];
     const existingIdx = records.findIndex((r) => r.applicationId === evidence.applicationId);
     const existing = existingIdx >= 0 ? records[existingIdx] : null;

@@ -12,6 +12,7 @@ fs.rmSync(outDir, { recursive: true, force: true });
 const files = [
   'types/index.ts',
   'lib/validation/index.ts',
+  'lib/auth/accessControl.ts',
   'lib/api/errors.ts',
   'lib/api/types.ts',
   'lib/api/adapters.ts',
@@ -275,7 +276,7 @@ assert.equal(bufFactor.contribution, 0);
 console.log('PASS 3: Student neutrality (thin-file, missing buffer, institution/city)');
 
 // 4. Student end-to-end creation, consent revocation, and reviewer decision visibility
-const reg = await api.register({ name: 'Siddharth Rao', email: 'siddharth.rao@example.com', password: 'Password123!' });
+const reg = await api.register({ name: 'Siddharth Rao', email: 'siddharth.rao@example.com', password: 'Password123!', applicantSegment: 'STUDENT' });
 await api.login({ email: 'siddharth.rao@example.com', password: 'Password123!' });
 const sProf = await api.getApplicantByUserId(reg.id);
 await api.upsertStudentProfile({

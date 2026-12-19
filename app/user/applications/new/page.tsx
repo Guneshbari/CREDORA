@@ -47,8 +47,10 @@ const STEPS = [
 
 export default function NewApplicationPage() {
   const router = useRouter();
-  const { user } = useAuth();
-  const [selectedSegment, setSelectedSegment] = useState<ApplicantSegment>('GIG_WORKER');
+  const { user, accessContext } = useAuth();
+  const [selectedSegment, setSelectedSegment] = useState<ApplicantSegment>(
+    accessContext.applicantSegment === 'STUDENT' ? 'STUDENT' : 'GIG_WORKER'
+  );
   const [currentStep, setCurrentStep] = useState(1);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const inFlightRef = useRef(false);
@@ -484,53 +486,52 @@ export default function NewApplicationPage() {
         </div>
 
         <h1 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
-          Alternative Credit Evaluation Intake
+          {selectedSegment === 'STUDENT'
+            ? 'Student Thin-File Evaluation Intake'
+            : 'Gig & Platform Worker Evaluation Intake'}
         </h1>
         <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
-          Alternative credit assessment for individuals with limited or no traditional credit history. Select your applicant segment below.
+          {selectedSegment === 'STUDENT'
+            ? 'Locked to your authenticated Student (Thin-File) account pathway. Provide education, support, and thin-file evidence.'
+            : 'Locked to your authenticated Gig & Platform Worker account pathway. Provide work profile, cashflow, and obligation details.'}
         </p>
       </div>
 
-      {/* SEGMENT SELECTOR */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <button
-          type="button"
-          onClick={() => setSelectedSegment('GIG_WORKER')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
-            selectedSegment === 'GIG_WORKER'
-              ? 'border-primary bg-surface-highlight shadow-xs'
-              : 'border-border bg-surface hover:bg-surface-elevated'
-          }`}
-        >
-          <Briefcase className="size-5 text-foreground shrink-0 mt-0.5" />
-          <div>
-            <div className="text-sm font-bold text-foreground">Gig Worker / Independent Earner</div>
-            <p className="text-xs text-foreground-secondary mt-0.5">
-              Delivery partners, ride-hailing, home services, freelancers &amp; informal vendors.
+      {/* LOCKED SEGMENT BADGE (NO CROSS-SEGMENT SWITCHING) */}
+      {accessContext.segmentStatus === 'CONFLICT' || accessContext.segmentStatus === 'INVALID' ? (
+        <Card className="p-6 bg-surface border border-risk-higher-border space-y-2">
+          <div className="flex items-center gap-2 text-risk-higher font-semibold text-sm">
+            <AlertCircle className="size-4 shrink-0" />
+            <span>Profile Segment Conflict</span>
+          </div>
+          <p className="text-xs text-foreground-secondary leading-relaxed">
+            {accessContext.segmentReason ||
+              'Your applicant profile has conflicting segment metadata. Intake is blocked until resolved.'}
+          </p>
+        </Card>
+      ) : (
+        <div className="p-4 rounded-2xl border border-primary/25 bg-surface-highlight flex items-start gap-3">
+          {selectedSegment === 'STUDENT' ? (
+            <GraduationCap className="size-5 text-foreground shrink-0 mt-0.5" />
+          ) : (
+            <Briefcase className="size-5 text-foreground shrink-0 mt-0.5" />
+          )}
+          <div className="space-y-0.5">
+            <div className="text-sm font-bold text-foreground">
+              {selectedSegment === 'STUDENT'
+                ? 'Student (Thin-File Pathway)'
+                : 'Gig Worker / Independent Earner Pathway'}
+            </div>
+            <p className="text-xs text-foreground-secondary">
+              {selectedSegment === 'STUDENT'
+                ? 'Evaluates academic continuity, declared support, and expense coverage without gig-worker telemetry.'
+                : 'Evaluates platform work cadence, weekly payout stability, recovery dynamics, and obligations.'}
             </p>
           </div>
-        </button>
+        </div>
+      )}
 
-        <button
-          type="button"
-          onClick={() => setSelectedSegment('STUDENT')}
-          className={`p-4 rounded-2xl border text-left transition-all cursor-pointer flex items-start gap-3 ${
-            selectedSegment === 'STUDENT'
-              ? 'border-primary bg-surface-highlight shadow-xs'
-              : 'border-border bg-surface hover:bg-surface-elevated'
-          }`}
-        >
-          <GraduationCap className="size-5 text-foreground shrink-0 mt-0.5" />
-          <div>
-            <div className="text-sm font-bold text-foreground">Student (Thin-File Pathway)</div>
-            <p className="text-xs text-foreground-secondary mt-0.5">
-              Students with education support, scholarships, stipends, internships, or part-time earnings.
-            </p>
-          </div>
-        </button>
-      </div>
-
-      {selectedSegment === 'STUDENT' ? (
+      {accessContext.segmentStatus === 'CONFLICT' || accessContext.segmentStatus === 'INVALID' ? null : selectedSegment === 'STUDENT' ? (
         <StudentApplicationWizard />
       ) : (
         <>
